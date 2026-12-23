@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self'">
+<title>Players · Tayelet Racer</title>
+<link rel="icon" href="/icon.png">
+<style>
+@font-face { font-family: Rubik; src: url(/rubik450.woff2); font-weight: 400 500; }
+@font-face { font-family: Rubik; src: url(/rubik620.woff2); font-weight: 600; }
+@font-face { font-family: Rubik; src: url(/rubik760.woff2); font-weight: 700 800; }
+* { box-sizing: border-box; margin: 0; }
+body { height: 100dvh; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 20px; max-width: 1180px; margin: 0 auto; padding: 24px clamp(16px, 4vw, 40px) 0; background: #082a36; color: #fff1d6; font: 450 17px/1.4 Rubik, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+header { display: flex; justify-content: space-between; align-items: center; min-height: 32px; }
+h1 { font-size: 26px; font-weight: 760; }
+#state { color: #b9cbca; font-size: 15px; } #state.bad { color: #ff9a80; }
+dl { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+dl div { display: flex; flex-direction: column-reverse; padding: 14px 18px 16px; border-radius: 16px; background: #0f4252; }
+dl .live { background: #25c2b5; color: #04211f; }
+dt { font-size: 15px; color: #b9cbca; white-space: nowrap; } .live dt { color: inherit; }
+dd { margin: 0; font-size: 34px; line-height: 1.15; font-weight: 760; }
+.table { overflow: auto; scrollbar-width: none; padding-bottom: 32px; mask-image: linear-gradient(#000 calc(100% - 32px), transparent); }
+.table::-webkit-scrollbar { display: none; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 11px 14px; text-align: right; font-weight: 450; white-space: nowrap; border-bottom: 1px solid #1c4d5c; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+thead th { position: sticky; top: 0; background: #082a36; color: #b9cbca; font-size: 15px; }
+@media (max-width: 860px) { dl { grid-template-columns: repeat(3, 1fr); gap: 8px; } dl div { padding: 10px 12px 12px; } dd { font-size: 25px; } dt { font-size: 14px; } }
+@media (max-width: 480px) { dt { font-size: 13px; } }
+@media (max-width: 370px) { dl { grid-template-columns: repeat(2, 1fr); } dd { font-size: 22px; } }
+</style>
+</head>
+<body>
+<header><h1>Players</h1><p id="state" role="status"></p></header>
+<dl>
+  <div class="live"><dt>Playing Now</dt><dd id="now">–</dd></div>
+  <div><dt>Racing Now</dt><dd id="racing">–</dd></div>
+  <div><dt>All Players</dt><dd id="players">–</dd></div>
+  <div><dt>Downloads</dt><dd id="downloads">–</dd></div>
+  <div><dt>Races Started</dt><dd id="starts">–</dd></div>
+  <div><dt>Finished</dt><dd id="finishes">–</dd></div>
+</dl>
+<div class="table" tabindex="0" role="region" aria-label="By Day"><table>
+  <thead><tr><th scope="col">Day</th><th scope="col">Players</th><th scope="col">New</th><th scope="col">Most at Once</th><th scope="col">Opened</th><th scope="col">Races</th><th scope="col">Finished</th><th scope="col">Downloads</th></tr></thead>
+  <tbody id="days"></tbody>
+</table></div>
+<script>
+const $ = (id) => document.getElementById(id), n = (v) => Number(v ?? 0).toLocaleString("en-US");
+const label = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+async function load() {
+  if (document.hidden) return;
+  try {
+    const r = await fetch("/stats/data", { redirect: "error" });
+    if (!r.ok) throw 0;
+    const d = await r.json();
+    for (const k of ["now", "racing", "players", "downloads", "starts", "finishes"]) $(k).textContent = n(d[k]);
+    $("days").replaceChildren(...d.days.map((x) => {
+      const tr = document.createElement("tr");
+      const cells = [x.day === d.today ? "Today" : label.format(new Date(x.day)), ...[x.players, x.new, x.peak, x.opens, x.starts, x.finishes, x.downloads].map(n)];
+      tr.append(...cells.map((c) => Object.assign(document.createElement("td"), { textContent: c })));
+      return tr;
+    }));
+    $("state").className = ""; $("state").textContent = d.days.length ? "Live" : "No players yet";
+  } catch { $("state").className = "bad"; $("state").textContent = "Not updating. Reload to sign in again."; }
+}
+load(); setInterval(load, 15000); document.addEventListener("visibilitychange", load);
+</script>
+</body>
+</html>

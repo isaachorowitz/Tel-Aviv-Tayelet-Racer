@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /download
+Disallow: /stats
+Disallow: /api/

@@ -1,0 +1,16 @@
+// One packed FColor per pixel. The input is already in the window's
+// output space. Do not tone map or apply another transfer function.
+#include "/Engine/Public/Platform.ush"
+
+Texture2D<float4> WindowPixels;
+RWStructuredBuffer<uint> PackedPixels;
+int2 Extent;
+
+[numthreads(8,8,1)]
+void PackFrame(uint3 Address : SV_DispatchThreadID)
+{
+    if (any(Address.xy >= uint2(Extent))) return;
+    uint4 P = uint4(saturate(WindowPixels.Load(int3(Address.xy,0))) * 255.f + .5f);
+    PackedPixels[Address.y * Extent.x + Address.x] =
+        P.b | (P.g << 8) | (P.r << 16) | 0xff000000u;
+}

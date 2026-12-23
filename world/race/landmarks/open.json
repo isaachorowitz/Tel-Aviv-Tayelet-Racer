@@ -1,0 +1,11 @@
+[
+ {
+  "name": "Atarim Square",
+  "replaces": [
+   "m15945",
+   "m16625",
+   "m20325"
+  ],
+  "why": "The city data has solid blocks here. The street runs across the open square."
+ }
+]

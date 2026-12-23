@@ -1,0 +1,2044 @@
+[
+ {
+  "name": "L_OperaTower",
+  "origin": [
+   -396.6,
+   9.13,
+   4.26
+  ],
+  "replaces": [
+   "m42662",
+   "m42954",
+   "m41393"
+  ],
+  "mats": [
+   {
+    "mi": "LS_White",
+    "master": "M_Building",
+    "tex": "LS_Panel",
+    "vectors": {
+     "Tint": [
+      0.8,
+      0.81,
+      0.82
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.75,
+     "Metal": 0,
+     "Tile": 3.15
+    }
+   },
+   {
+    "mi": "LS_GlassBlue",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.016,
+      0.055,
+      0.13
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.05,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_BlueDark",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.022,
+      0.042,
+      0.075
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Glass",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.02,
+      0.035,
+      0.045
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.05,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_PaleBlue",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.3,
+      0.42,
+      0.5
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Curtain",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.34,
+      0.36,
+      0.35
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.35,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Roof",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.34,
+      0.33,
+      0.31
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.95,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Blue",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.085,
+      0.17,
+      0.3
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.42,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Frame",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.62,
+      0.64,
+      0.65
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Soffit",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.55,
+      0.54
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.85,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Grey",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.36,
+      0.37,
+      0.37
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_RailGlass",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.12,
+      0.2,
+      0.19
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.06,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_FrameDark",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.022,
+      0.026,
+      0.032
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_GlassBlack",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.007,
+      0.009,
+      0.013
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.05,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Louvre",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.27,
+      0.29,
+      0.295
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.55,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Room",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.03,
+      0.028,
+      0.026
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.9,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Lit",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.075,
+      0.055,
+      0.037
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.12,
+     "Metal": 0,
+     "Glow": 0.25
+    }
+   },
+   {
+    "mi": "LS_GlassTeal",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.022,
+      0.064,
+      0.069
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.06,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Plain",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.78,
+      0.78,
+      0.76
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.7,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Pool",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.02,
+      0.1,
+      0.2
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.1,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Sign",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.035,
+      0.037,
+      0.04
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.45,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Bronze",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.042,
+      0.056,
+      0.04
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.45,
+     "Metal": 0
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_Kempinski",
+  "origin": [
+   -368.17,
+   -56.67,
+   3.93
+  ],
+  "replaces": [
+   "m41171",
+   "m41439"
+  ],
+  "mats": [
+   {
+    "mi": "LS_Frame",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.62,
+      0.64,
+      0.65
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_GlassPale",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.1,
+      0.19,
+      0.2
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.07,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Plain",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.78,
+      0.78,
+      0.76
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.7,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_CurtainTeal",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.075,
+      0.175,
+      0.172
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.2,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_GlassTeal",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.022,
+      0.064,
+      0.069
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.06,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Curtain",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.34,
+      0.36,
+      0.35
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.35,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Glass",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.02,
+      0.035,
+      0.045
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.05,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Soffit",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.55,
+      0.54
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.85,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_RailGlass",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.12,
+      0.2,
+      0.19
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.06,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Wood",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.23,
+      0.13,
+      0.06
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.7,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Roof",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.34,
+      0.33,
+      0.31
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.95,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Grey",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.36,
+      0.37,
+      0.37
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_FrameDark",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.022,
+      0.026,
+      0.032
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Sign",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.035,
+      0.037,
+      0.04
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.45,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_White",
+    "master": "M_Building",
+    "tex": "LS_Panel",
+    "vectors": {
+     "Tint": [
+      0.8,
+      0.81,
+      0.82
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.75,
+     "Metal": 0,
+     "Tile": 3.15
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_SlattedTower",
+  "origin": [
+   -376.08,
+   -114.42,
+   4.5
+  ],
+  "replaces": [
+   "m38415"
+  ],
+  "mats": [
+   {
+    "mi": "LS_Plain",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.78,
+      0.78,
+      0.76
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.7,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Grey",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.36,
+      0.37,
+      0.37
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Soffit",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.55,
+      0.54
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.85,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Blind",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.42,
+      0.43,
+      0.42
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.5,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Frame",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.62,
+      0.64,
+      0.65
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_GlassPale",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.1,
+      0.19,
+      0.2
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.07,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Glass",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.02,
+      0.035,
+      0.045
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.05,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Curtain",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.34,
+      0.36,
+      0.35
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.35,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_GlassTeal",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.022,
+      0.064,
+      0.069
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.06,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_RailGlass",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.12,
+      0.2,
+      0.19
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.06,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Louvre",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.27,
+      0.29,
+      0.295
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.55,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Roof",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.34,
+      0.33,
+      0.31
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.95,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_CurtainTeal",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.075,
+      0.175,
+      0.172
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.2,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Wood",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.23,
+      0.13,
+      0.06
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.7,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_FrameDark",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.022,
+      0.026,
+      0.032
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Limestone",
+    "master": "M_Building",
+    "tex": "LS_Ashlar",
+    "vectors": {
+     "Tint": [
+      0.7,
+      0.66,
+      0.59
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0,
+     "Tile": 4.8
+    }
+   },
+   {
+    "mi": "LS_Lit",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.075,
+      0.055,
+      0.037
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.12,
+     "Metal": 0,
+     "Glow": 0.25
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_RoyalBeach",
+  "origin": [
+   -532.06,
+   399.75,
+   4.55
+  ],
+  "replaces": [
+   "m35814",
+   "m41358",
+   "m41412"
+  ],
+  "mats": [
+   {
+    "mi": "LS_GlassBlack",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.007,
+      0.009,
+      0.013
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.05,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Pink",
+    "master": "M_Building",
+    "tex": "LS_Ashlar",
+    "vectors": {
+     "Tint": [
+      0.68,
+      0.53,
+      0.42
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0,
+     "Tile": 4.8
+    }
+   },
+   {
+    "mi": "LS_Steel",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.56,
+      0.57
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.35,
+     "Metal": 1
+    }
+   },
+   {
+    "mi": "LS_BlueDark",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.022,
+      0.042,
+      0.075
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_GlassTeal",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.022,
+      0.064,
+      0.069
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.06,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_CurtainTeal",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.075,
+      0.175,
+      0.172
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.2,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Frame",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.62,
+      0.64,
+      0.65
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Glass",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.02,
+      0.035,
+      0.045
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.05,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_RailGlass",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.12,
+      0.2,
+      0.19
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.06,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Soffit",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.55,
+      0.54
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.85,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Roof",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.34,
+      0.33,
+      0.31
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.95,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Plain",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.78,
+      0.78,
+      0.76
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.7,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Limestone",
+    "master": "M_Building",
+    "tex": "LS_Ashlar",
+    "vectors": {
+     "Tint": [
+      0.7,
+      0.66,
+      0.59
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0,
+     "Tile": 4.8
+    }
+   },
+   {
+    "mi": "LS_Grey",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.36,
+      0.37,
+      0.37
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_FrameDark",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.022,
+      0.026,
+      0.032
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_GlassPale",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.1,
+      0.19,
+      0.2
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.07,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Sign",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.035,
+      0.037,
+      0.04
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.45,
+     "Metal": 0
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_WhiteGrid",
+  "origin": [
+   -602.96,
+   564.48,
+   3.47
+  ],
+  "replaces": [
+   "m41438"
+  ],
+  "mats": [
+   {
+    "mi": "LS_WhiteStone",
+    "master": "M_Building",
+    "tex": "LS_Ashlar",
+    "vectors": {
+     "Tint": [
+      0.86,
+      0.85,
+      0.82
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.75,
+     "Metal": 0,
+     "Tile": 4.8
+    }
+   },
+   {
+    "mi": "LS_GlassPale",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.1,
+      0.19,
+      0.2
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.07,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Curtain",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.34,
+      0.36,
+      0.35
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.35,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_FrameDark",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.022,
+      0.026,
+      0.032
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Glass",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.02,
+      0.035,
+      0.045
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.05,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Louvre",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.27,
+      0.29,
+      0.295
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.55,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Frame",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.62,
+      0.64,
+      0.65
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_GlassTeal",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.022,
+      0.064,
+      0.069
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.06,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Soffit",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.55,
+      0.54
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.85,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_RailGlass",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.12,
+      0.2,
+      0.19
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.06,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Blind",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.42,
+      0.43,
+      0.42
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.5,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Roof",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.34,
+      0.33,
+      0.31
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.95,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Plain",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.78,
+      0.78,
+      0.76
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.7,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Grey",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.36,
+      0.37,
+      0.37
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Lit",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.075,
+      0.055,
+      0.037
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.12,
+     "Metal": 0,
+     "Glow": 0.25
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_HassanBek",
+  "origin": [
+   -621.36,
+   845.92,
+   4.6
+  ],
+  "replaces": [
+   "m12783"
+  ],
+  "mats": [
+   {
+    "mi": "LS_Tan",
+    "master": "M_Building",
+    "tex": "LS_Block",
+    "vectors": {
+     "Tint": [
+      0.5,
+      0.375,
+      0.235
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.95,
+     "Metal": 0,
+     "Tile": 3.6
+    }
+   },
+   {
+    "mi": "LS_TanTrim",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.52,
+      0.405,
+      0.275
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.9,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_FrameDark",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.022,
+      0.026,
+      0.032
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_GlassLeaf",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.008,
+      0.028,
+      0.024
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.08,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Green",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.012,
+      0.16,
+      0.12
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.45,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Cream",
+    "master": "M_Building",
+    "tex": "LS_Block",
+    "vectors": {
+     "Tint": [
+      0.78,
+      0.6,
+      0.37
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.9,
+     "Metal": 0,
+     "Tile": 3.0
+    }
+   },
+   {
+    "mi": "LS_Dome",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.8,
+      0.8,
+      0.77
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.7,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Bronze",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.042,
+      0.056,
+      0.04
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.45,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Tile",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.48,
+      0.21,
+      0.1
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.85,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_GlassBlack",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.007,
+      0.009,
+      0.013
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.05,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Wood",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.23,
+      0.13,
+      0.06
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.7,
+     "Metal": 0
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_Intercontinental",
+  "origin": [
+   -609.58,
+   952.85,
+   6.35
+  ],
+  "replaces": [
+   "m42953",
+   "m42952"
+  ],
+  "mats": [
+   {
+    "mi": "LS_Beige",
+    "master": "M_Building",
+    "tex": "LS_Courses",
+    "vectors": {
+     "Tint": [
+      0.62,
+      0.56,
+      0.47
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0,
+     "Tile": 6.8
+    }
+   },
+   {
+    "mi": "LS_GlassBlack",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.007,
+      0.009,
+      0.013
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.05,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_FrameDark",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.022,
+      0.026,
+      0.032
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Glass",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.02,
+      0.035,
+      0.045
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.05,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_GlassSlate",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.024,
+      0.044,
+      0.062
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.05,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_GlassPale",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.1,
+      0.19,
+      0.2
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.07,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_GlassTeal",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.022,
+      0.064,
+      0.069
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.06,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Roof",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.34,
+      0.33,
+      0.31
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.95,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Grey",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.36,
+      0.37,
+      0.37
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Frame",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.62,
+      0.64,
+      0.65
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Sign",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.035,
+      0.037,
+      0.04
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.45,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Plain",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.78,
+      0.78,
+      0.76
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.7,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_CurtainTeal",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.075,
+      0.175,
+      0.172
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.2,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Hedge",
+    "master": "M_Building",
+    "tex": "LS_Rough",
+    "vectors": {
+     "Tint": [
+      0.035,
+      0.075,
+      0.025
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.95,
+     "Metal": 0,
+     "Tile": 2.0
+    }
+   },
+   {
+    "mi": "LS_Pool",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.02,
+      0.1,
+      0.2
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.1,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Flag",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.78,
+      0.79,
+      0.82
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_EtzelMuseum",
+  "origin": [
+   -956.42,
+   1408.14,
+   2.17
+  ],
+  "replaces": [
+   "m12954"
+  ],
+  "mats": [
+   {
+    "mi": "LS_GlassBlack",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.007,
+      0.009,
+      0.013
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.05,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_FrameDark",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.022,
+      0.026,
+      0.032
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Frame",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.62,
+      0.64,
+      0.65
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_GlassPale",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.1,
+      0.19,
+      0.2
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.07,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Plain",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.78,
+      0.78,
+      0.76
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.7,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Bitumen",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.075,
+      0.072,
+      0.068
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.9,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Grey",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.36,
+      0.37,
+      0.37
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Ruin",
+    "master": "M_Building",
+    "tex": "LS_Rough",
+    "vectors": {
+     "Tint": [
+      0.6,
+      0.42,
+      0.23
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.95,
+     "Metal": 0,
+     "Tile": 2.0
+    }
+   },
+   {
+    "mi": "LS_Steel",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.56,
+      0.57
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.35,
+     "Metal": 1
+    }
+   },
+   {
+    "mi": "LS_Limestone",
+    "master": "M_Building",
+    "tex": "LS_Ashlar",
+    "vectors": {
+     "Tint": [
+      0.7,
+      0.66,
+      0.59
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0,
+     "Tile": 4.8
+    }
+   },
+   {
+    "mi": "LS_Sign",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.035,
+      0.037,
+      0.04
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.45,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Flag",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.78,
+      0.79,
+      0.82
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_FlagBlue",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.02,
+      0.06,
+      0.36
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "LS_Olive",
+    "master": "M_Building",
+    "vectors": {
+     "Tint": [
+      0.04,
+      0.048,
+      0.024
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.6,
+     "Metal": 0
+    }
+   }
+  ]
+ }
+]

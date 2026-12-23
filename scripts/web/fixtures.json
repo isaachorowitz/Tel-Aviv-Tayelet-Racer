@@ -1,0 +1,3 @@
+{ "fixtures": { "race": { "about": "a whole computer-driven race; it ends on the game's RACE_RESULT line",
+  "args": "-log {harness} {time_origin} {frame_log} {marker_log} {exit_after_ready:260} -NoCount -dpcvars=t.MaxFPS=0,r.VSync=0",
+  "stop_after_ready": 250, "stop_after": 0, "timeout": 300, "expect": { "ready": true, "warmup_s": 10 }, "frames": true } } }

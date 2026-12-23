@@ -1,0 +1,22 @@
+{
+  "name": "tayelet-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8799",
+    "check": "tsc --noEmit",
+    "test": "node --test test/",
+    "deploy": "set -a; . ../release.env; wrangler deploy"
+  },
+  "dependencies": {
+    "jose": "6.3.1"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "wrangler": "4.177.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261217.1": true
+  }
+}

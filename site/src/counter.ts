@@ -1,0 +1,102 @@
+import { DurableObject } from "cloudflare:workers";
+
+type Event = "" | "open" | "start" | "finish";
+/** Last heard from (ms), racing, the day already counted for this player, and the interval they were given (s). */
+type Live = { at: number; race: boolean; day: string; every: number };
+const MaxPlayers = 2_000_000;
+/** Saved in one row, which holds two megabytes at most. */
+const MaxKept = 12_000;
+
+/** The calendar day in Tel Aviv. */
+const Tlv = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" });
+
+/** One object holds every number. Players are random ids made on their own computer; nothing else about them is kept. */
+export class Counter extends DurableObject<Env> {
+  private live = new Map<string, Live>();
+  private kept = 0;
+  private peak = { day: "", n: 0 };
+  private sql = this.ctx.storage.sql;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY, first TEXT NOT NULL, last TEXT NOT NULL, os TEXT NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS days(day TEXT PRIMARY KEY, players INTEGER NOT NULL DEFAULT 0, new INTEGER NOT NULL DEFAULT 0, opens INTEGER NOT NULL DEFAULT 0,
+        starts INTEGER NOT NULL DEFAULT 0, finishes INTEGER NOT NULL DEFAULT 0, downloads INTEGER NOT NULL DEFAULT 0, peak INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;`);
+    const was = this.ctx.storage.kv.get<[string, Live][]>("live");
+    if (was) this.live = new Map(was);
+  }
+
+  /** Busy days ask each game less often, so the cost stays level. */
+  private every() {
+    return this.live.size < 2_000 ? 60 : this.live.size < 10_000 ? 120 : 300;
+  }
+
+  private sweep(t: number) {
+    for (const [id, p] of this.live) if (t - p.at > p.every * 2500) this.live.delete(id);
+  }
+
+  private add(day: string, column: "players" | "new" | "opens" | "starts" | "finishes" | "downloads") {
+    this.sql.exec(`INSERT INTO days(day, ${column}) VALUES(?, 1) ON CONFLICT(day) DO UPDATE SET ${column} = ${column} + 1`, day);
+  }
+
+  beat(id: string, os: "mac" | "web", race: boolean, event: Event) {
+    const t = Date.now(), day = Tlv.format(t), before = this.live.get(id);
+    if (before?.day !== day) {
+      const row = this.sql.exec<{ last: string }>("SELECT last FROM players WHERE id = ?", id).toArray()[0];
+      if (row && row.last !== day) {
+        this.sql.exec("UPDATE players SET last = ?, os = ? WHERE id = ?", day, os, id);
+        this.add(day, "players");
+      } else if (!row && this.total() < MaxPlayers) {
+        this.sql.exec("INSERT INTO players(id, first, last, os) VALUES(?, ?, ?, ?)", id, day, day, os);
+        this.ctx.storage.kv.put("total", this.total() + 1);
+        this.add(day, "players");
+        this.add(day, "new");
+      }
+    }
+    // The game sends each event once; five seconds is the least it leaves between two of them.
+    if (event && !(before && t - before.at < 2_000)) this.add(day, event === "open" ? "opens" : event === "start" ? "starts" : "finishes");
+    const every = this.every();
+    this.live.set(id, { at: t, race, day, every });
+    this.sweep(t);
+    this.mark(day);
+    this.keep(t);
+    return { now: this.live.size, next: every };
+  }
+
+  private mark(day: string) {
+    if (this.peak.day !== day) this.peak = { day, n: this.sql.exec<{ peak: number }>("SELECT peak FROM days WHERE day = ?", day).toArray()[0]?.peak ?? 0 };
+    if (this.live.size <= this.peak.n) return;
+    this.peak.n = this.live.size;
+    this.sql.exec("INSERT INTO days(day, peak) VALUES(?, ?) ON CONFLICT(day) DO UPDATE SET peak = excluded.peak", day, this.peak.n);
+  }
+
+  /** The object can be put to sleep between beats, so who is playing is saved: every time while quiet, every 15 seconds when busy. */
+  private keep(t: number) {
+    if (this.live.size > 50 && t - this.kept < 15_000) return;
+    this.kept = t;
+    this.ctx.storage.kv.put("live", [...this.live].slice(-MaxKept));
+  }
+
+  private total() {
+    return this.ctx.storage.kv.get<number>("total") ?? 0;
+  }
+
+  now() {
+    this.sweep(Date.now());
+    return this.live.size;
+  }
+
+  download() {
+    this.add(Tlv.format(Date.now()), "downloads");
+  }
+
+  figures() {
+    this.sweep(Date.now());
+    const sums = this.sql.exec("SELECT TOTAL(opens) opens, TOTAL(starts) starts, TOTAL(finishes) finishes, TOTAL(downloads) downloads, MAX(peak) peak FROM days").one();
+    const today = Tlv.format(Date.now());
+    return {
+      now: this.live.size, racing: [...this.live.values()].filter((p) => p.race).length, players: this.total(), ...sums, today,
+      days: this.sql.exec("SELECT * FROM days ORDER BY day DESC LIMIT 60").toArray(),
+    };
+  }
+}

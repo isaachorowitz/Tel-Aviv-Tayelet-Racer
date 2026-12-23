@@ -1,0 +1,5 @@
+import { createRequire } from "node:module"; const pw=createRequire(process.env.PW+"/x.js")(process.env.PW); const dir=process.argv[2]+"/prof"+Date.now();
+const c=await pw.chromium.launchPersistentContext(dir,{channel:"chrome",headless:true,viewport:{width:1500,height:844}});
+for(const n of ["first","second"]){const p=await c.newPage(); let bytes=0,bad=[]; const s=await c.newCDPSession(p); await s.send("Network.enable"); s.on("Network.loadingFinished",e=>bytes+=e.encodedDataLength); p.on("console",m=>{if(/CACHE_PUT_FAILED|QuotaExceeded/.test(m.text()))bad.push(m.text().slice(0,160))}); const t=Date.now();
+ await p.goto("https://tayelet.ziplyne.agency/play/?nocount=1"); await p.waitForFunction(()=>document.querySelector("#cover").classList.contains("click"),null,{timeout:120000}); const sec=((Date.now()-t)/1000).toFixed(1); await p.waitForTimeout(n=="first"?12000:1000); console.log(n,sec+"s",await p.evaluate(async()=>{const e=await navigator.storage.estimate();return "saved "+(e.usage/1e6).toFixed(0)+" MB, controlled "+!!navigator.serviceWorker.controller}),"page network MB",(bytes/1e6).toFixed(1),bad.join("|")); await p.close()}
+await c.close();

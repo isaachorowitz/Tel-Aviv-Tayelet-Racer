@@ -1,0 +1,1139 @@
+[
+ {
+  "name": "L_Beach_00",
+  "origin": [
+   -176.5,
+   -1217.29,
+   1.0
+  ],
+  "replaces": [
+   "o123b47e3-9cd4-4864-a55c-9f4fb32f3809",
+   "ofef04219-6cbf-469a-9b8a-2cf22f576c9d",
+   "m41415",
+   "m41417",
+   "m41442",
+   "m41481",
+   "o81a828fd-0a83-4698-b9ea-9e9f276831f2",
+   "ocd493bd6-f0ac-4277-a0fe-9f9ab10bcac5",
+   "o6cb31a34-cc31-45ad-9bd9-9cb397f1f0de",
+   "o75e019c3-f6f7-435f-a5a8-8ea57d7a30f5",
+   "o8aa47352-5077-453a-b4b6-7f539302298a",
+   "o63484d15-7576-4569-9f73-340bba1970e1",
+   "o2ecd7931-569e-41d7-9baa-ca42c4a468bd",
+   "of83c1620-79ea-48e7-ab2a-f6aa730f5464",
+   "w87700316",
+   "w1551982862",
+   "w1551982863",
+   "oc0eb32b7-e741-4ae8-8728-623020acaf22",
+   "w253482687",
+   "o9fae7a86-257d-4c8f-8ef8-a3aec5050629",
+   "o724962c9-df73-46d6-83d0-bde4cf8a9ed8",
+   "m44648",
+   "w87700320",
+   "o326806e0-052e-4a86-96ae-5100e17c2a33",
+   "m41416",
+   "m44761",
+   "m34797",
+   "m37841",
+   "m39722",
+   "m12149",
+   "o6d36a151-9d5e-43ec-8831-418e04ecea5e",
+   "m12446",
+   "o01fe18d9-724b-43be-bebf-4d799619605b",
+   "m14647",
+   "m40295",
+   "m35095",
+   "m43061"
+  ],
+  "mats": [
+   {
+    "mi": "BeachWhite",
+    "vectors": {
+     "Tint": [
+      0.76,
+      0.74,
+      0.69
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.72,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachTeal",
+    "vectors": {
+     "Tint": [
+      0.03,
+      0.26,
+      0.29
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.55,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachFrame",
+    "vectors": {
+     "Tint": [
+      0.045,
+      0.048,
+      0.05
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0.6
+    }
+   },
+   {
+    "mi": "BeachInside",
+    "vectors": {
+     "Tint": [
+      0.2,
+      0.13,
+      0.075
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachWarm",
+    "vectors": {
+     "Tint": [
+      1.0,
+      0.62,
+      0.3
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.6,
+     "Glow": 900.0
+    }
+   },
+   "/Game/City/Materials/M_Glass",
+   "/Game/City/FrishmanArt/M_Wood",
+   {
+    "mi": "BeachUnit",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.55,
+      0.54
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.5,
+     "Metal": 0.4
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_Beach_01",
+  "origin": [
+   -137.12,
+   -1339.49,
+   2.65
+  ],
+  "replaces": [
+   "occ375f92-e39a-492d-8c85-e681b740a227"
+  ],
+  "mats": [
+   {
+    "mi": "BeachCream",
+    "vectors": {
+     "Tint": [
+      0.68,
+      0.6,
+      0.47
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.76,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachCoral",
+    "vectors": {
+     "Tint": [
+      0.62,
+      0.13,
+      0.06
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.55,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachFrame",
+    "vectors": {
+     "Tint": [
+      0.045,
+      0.048,
+      0.05
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0.6
+    }
+   },
+   {
+    "mi": "BeachInside",
+    "vectors": {
+     "Tint": [
+      0.2,
+      0.13,
+      0.075
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachWarm",
+    "vectors": {
+     "Tint": [
+      1.0,
+      0.62,
+      0.3
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.6,
+     "Glow": 900.0
+    }
+   },
+   "/Game/City/Materials/M_Glass",
+   "/Game/City/FrishmanArt/M_Wood",
+   {
+    "mi": "BeachUnit",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.55,
+      0.54
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.5,
+     "Metal": 0.4
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_Beach_02",
+  "origin": [
+   -126.47,
+   -1328.07,
+   2.65
+  ],
+  "replaces": [
+   "o7234bc07-edd1-4c56-8ce8-30322ef8355a"
+  ],
+  "mats": [
+   {
+    "mi": "BeachConcrete",
+    "vectors": {
+     "Tint": [
+      0.42,
+      0.41,
+      0.39
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachNavy",
+    "vectors": {
+     "Tint": [
+      0.02,
+      0.055,
+      0.14
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.5,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachFrame",
+    "vectors": {
+     "Tint": [
+      0.045,
+      0.048,
+      0.05
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0.6
+    }
+   },
+   {
+    "mi": "BeachInside",
+    "vectors": {
+     "Tint": [
+      0.2,
+      0.13,
+      0.075
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachWarm",
+    "vectors": {
+     "Tint": [
+      1.0,
+      0.62,
+      0.3
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.6,
+     "Glow": 900.0
+    }
+   },
+   "/Game/City/Materials/M_Glass",
+   "/Game/City/FrishmanArt/M_Wood",
+   {
+    "mi": "BeachUnit",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.55,
+      0.54
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.5,
+     "Metal": 0.4
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_Beach_03",
+  "origin": [
+   -253.85,
+   -776.8,
+   1.36
+  ],
+  "replaces": [
+   "m42063"
+  ],
+  "mats": [
+   {
+    "mi": "BeachWhite",
+    "vectors": {
+     "Tint": [
+      0.76,
+      0.74,
+      0.69
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.72,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachSun",
+    "vectors": {
+     "Tint": [
+      0.7,
+      0.42,
+      0.05
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.55,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachFrame",
+    "vectors": {
+     "Tint": [
+      0.045,
+      0.048,
+      0.05
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0.6
+    }
+   },
+   {
+    "mi": "BeachInside",
+    "vectors": {
+     "Tint": [
+      0.2,
+      0.13,
+      0.075
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachWarm",
+    "vectors": {
+     "Tint": [
+      1.0,
+      0.62,
+      0.3
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.6,
+     "Glow": 900.0
+    }
+   },
+   "/Game/City/Materials/M_Glass",
+   "/Game/City/FrishmanArt/M_Wood",
+   {
+    "mi": "BeachUnit",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.55,
+      0.54
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.5,
+     "Metal": 0.4
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_Beach_04",
+  "origin": [
+   -266.8,
+   -735.33,
+   1.36
+  ],
+  "replaces": [
+   "w87700338"
+  ],
+  "mats": [
+   {
+    "mi": "BeachWhite",
+    "vectors": {
+     "Tint": [
+      0.76,
+      0.74,
+      0.69
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.72,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachSage",
+    "vectors": {
+     "Tint": [
+      0.17,
+      0.27,
+      0.17
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.6,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachFrame",
+    "vectors": {
+     "Tint": [
+      0.045,
+      0.048,
+      0.05
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0.6
+    }
+   },
+   {
+    "mi": "BeachInside",
+    "vectors": {
+     "Tint": [
+      0.2,
+      0.13,
+      0.075
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachWarm",
+    "vectors": {
+     "Tint": [
+      1.0,
+      0.62,
+      0.3
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.6,
+     "Glow": 900.0
+    }
+   },
+   "/Game/City/Materials/M_Glass",
+   "/Game/City/FrishmanArt/M_Wood",
+   {
+    "mi": "BeachUnit",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.55,
+      0.54
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.5,
+     "Metal": 0.4
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_Beach_05",
+  "origin": [
+   -258.64,
+   -950.02,
+   0.82
+  ],
+  "replaces": [
+   "m39768"
+  ],
+  "mats": [
+   {
+    "mi": "BeachConcrete",
+    "vectors": {
+     "Tint": [
+      0.42,
+      0.41,
+      0.39
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachTeal",
+    "vectors": {
+     "Tint": [
+      0.03,
+      0.26,
+      0.29
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.55,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachFrame",
+    "vectors": {
+     "Tint": [
+      0.045,
+      0.048,
+      0.05
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0.6
+    }
+   },
+   {
+    "mi": "BeachInside",
+    "vectors": {
+     "Tint": [
+      0.2,
+      0.13,
+      0.075
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachWarm",
+    "vectors": {
+     "Tint": [
+      1.0,
+      0.62,
+      0.3
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.6,
+     "Glow": 900.0
+    }
+   },
+   "/Game/City/Materials/M_Glass",
+   "/Game/City/FrishmanArt/M_Wood",
+   {
+    "mi": "BeachUnit",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.55,
+      0.54
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.5,
+     "Metal": 0.4
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_Beach_06",
+  "origin": [
+   -220.23,
+   -1230.92,
+   0.7
+  ],
+  "replaces": [
+   "m41480"
+  ],
+  "mats": [
+   {
+    "mi": "BeachWhite",
+    "vectors": {
+     "Tint": [
+      0.76,
+      0.74,
+      0.69
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.72,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachCoral",
+    "vectors": {
+     "Tint": [
+      0.62,
+      0.13,
+      0.06
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.55,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachFrame",
+    "vectors": {
+     "Tint": [
+      0.045,
+      0.048,
+      0.05
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0.6
+    }
+   },
+   {
+    "mi": "BeachInside",
+    "vectors": {
+     "Tint": [
+      0.2,
+      0.13,
+      0.075
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachWarm",
+    "vectors": {
+     "Tint": [
+      1.0,
+      0.62,
+      0.3
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.6,
+     "Glow": 900.0
+    }
+   },
+   "/Game/City/Materials/M_Glass",
+   "/Game/City/FrishmanArt/M_Wood",
+   {
+    "mi": "BeachUnit",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.55,
+      0.54
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.5,
+     "Metal": 0.4
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_Beach_07",
+  "origin": [
+   -544.31,
+   112.26,
+   1.5
+  ],
+  "replaces": [
+   "m33636"
+  ],
+  "mats": [
+   {
+    "mi": "BeachCream",
+    "vectors": {
+     "Tint": [
+      0.68,
+      0.6,
+      0.47
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.76,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachNavy",
+    "vectors": {
+     "Tint": [
+      0.02,
+      0.055,
+      0.14
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.5,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachFrame",
+    "vectors": {
+     "Tint": [
+      0.045,
+      0.048,
+      0.05
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0.6
+    }
+   },
+   {
+    "mi": "BeachInside",
+    "vectors": {
+     "Tint": [
+      0.2,
+      0.13,
+      0.075
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachWarm",
+    "vectors": {
+     "Tint": [
+      1.0,
+      0.62,
+      0.3
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.6,
+     "Glow": 900.0
+    }
+   },
+   "/Game/City/Materials/M_Glass",
+   "/Game/City/FrishmanArt/M_Wood",
+   {
+    "mi": "BeachUnit",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.55,
+      0.54
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.5,
+     "Metal": 0.4
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_Beach_08",
+  "origin": [
+   -715.0,
+   634.12,
+   2.27
+  ],
+  "replaces": [
+   "oeeb65fb6-50a0-4fa3-b90e-41448dc0b440"
+  ],
+  "mats": [
+   {
+    "mi": "BeachWhite",
+    "vectors": {
+     "Tint": [
+      0.76,
+      0.74,
+      0.69
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.72,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachSun",
+    "vectors": {
+     "Tint": [
+      0.7,
+      0.42,
+      0.05
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.55,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachFrame",
+    "vectors": {
+     "Tint": [
+      0.045,
+      0.048,
+      0.05
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0.6
+    }
+   },
+   {
+    "mi": "BeachInside",
+    "vectors": {
+     "Tint": [
+      0.2,
+      0.13,
+      0.075
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachWarm",
+    "vectors": {
+     "Tint": [
+      1.0,
+      0.62,
+      0.3
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.6,
+     "Glow": 900.0
+    }
+   },
+   "/Game/City/Materials/M_Glass",
+   "/Game/City/FrishmanArt/M_Wood",
+   {
+    "mi": "BeachUnit",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.55,
+      0.54
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.5,
+     "Metal": 0.4
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_Beach_09",
+  "origin": [
+   -1024.13,
+   1493.33,
+   2.11
+  ],
+  "replaces": [
+   "m41461"
+  ],
+  "mats": [
+   {
+    "mi": "BeachWhite",
+    "vectors": {
+     "Tint": [
+      0.76,
+      0.74,
+      0.69
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.72,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachSage",
+    "vectors": {
+     "Tint": [
+      0.17,
+      0.27,
+      0.17
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.6,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachFrame",
+    "vectors": {
+     "Tint": [
+      0.045,
+      0.048,
+      0.05
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0.6
+    }
+   },
+   {
+    "mi": "BeachInside",
+    "vectors": {
+     "Tint": [
+      0.2,
+      0.13,
+      0.075
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.8,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "BeachWarm",
+    "vectors": {
+     "Tint": [
+      1.0,
+      0.62,
+      0.3
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.6,
+     "Glow": 900.0
+    }
+   },
+   "/Game/City/Materials/M_Glass",
+   "/Game/City/FrishmanArt/M_Wood",
+   {
+    "mi": "BeachUnit",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.55,
+      0.54
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.5,
+     "Metal": 0.4
+    }
+   }
+  ]
+ },
+ {
+  "name": "L_GordonPool",
+  "origin": [
+   -131.32,
+   -1305.99,
+   2.63
+  ],
+  "replaces": [],
+  "mats": [
+   "/Game/City/FrishmanArt/M_Wood",
+   {
+    "mi": "PoolRim",
+    "vectors": {
+     "Tint": [
+      0.72,
+      0.71,
+      0.67
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.6,
+     "Metal": 0
+    }
+   },
+   "/Game/Race/Materials/M_Pool",
+   {
+    "mi": "PoolRope",
+    "vectors": {
+     "Tint": [
+      0.02,
+      0.07,
+      0.32
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "PoolRed",
+    "vectors": {
+     "Tint": [
+      0.55,
+      0.03,
+      0.02
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.4,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "PoolCloth",
+    "vectors": {
+     "Tint": [
+      0.74,
+      0.68,
+      0.56
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.85,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "PoolPost",
+    "vectors": {
+     "Tint": [
+      0.05,
+      0.055,
+      0.06
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.45,
+     "Metal": 0.5
+    }
+   },
+   {
+    "mi": "PoolGreen",
+    "vectors": {
+     "Tint": [
+      0.03,
+      0.3,
+      0.06
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.7,
+     "Metal": 0
+    }
+   },
+   {
+    "mi": "PoolTowel",
+    "vectors": {
+     "Tint": [
+      0.5,
+      0.05,
+      0.05
+     ]
+    },
+    "scalars": {
+     "RoughScale": 0.9,
+     "Metal": 0
+    }
+   }
+  ]
+ }
+]
