@@ -218,7 +218,7 @@ describe("rooms", { concurrency: Number(process.env.AT_ONCE) || true }, () => {
       assert.match(html, /og:title" content="Join the Race/); assert.match(html, /og:image" content="https:\/\/tayelet\.ziplyne\.agency\/card\.jpg/); assert.match(html, new RegExp(`og:url" content="https://tayelet.ziplyne.agency/r/${code}"`)); assert.equal(html.match(new RegExp(`href="/play/\\?room=${code}"`, "g")).length, 2); assert.match(r.headers.get("content-security-policy"), /script-src 'self'/);
     }
     for (const path of ["/r/99999", "/r/abc", "/r/"]) { const r = await open(path, "chrome"), html = await r.text(); if (path === "/r/99999" && r.status === 302) continue; assert.equal(r.status, 404, path); assert.match(html, /This race has closed/); assert.match(html, /href="\/play\/"/); assert.doesNotMatch(html, /data-room/); }
-    const safari = await open(`/play/?room=${code}`, "safari"); assert.equal(new URL(safari.headers.get("location")).pathname, `/r/${code}`); assert.equal(new URL((await open("/play/?room=../x", "safari")).headers.get("location")).pathname, "/");
+    for (const who of ["safari", "phone"]) assert.equal(new URL((await open(`/play/?room=${code}`, who)).headers.get("location")).pathname, `/r/${code}`, who); assert.equal(new URL((await open("/play/?room=../x", "safari")).headers.get("location")).pathname, "/");
   });
 
   test("a restart keeps the seats, and ROOMS off closes everything", async () => {

@@ -9,9 +9,9 @@ export async function play(request: Request, env: Env) {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
   const url = new URL(request.url);
   if (!env.PLAY) return Response.redirect(new URL("/", url).href, 302);
-  // Safari can freeze on a game this size (Epic's open issue), so it goes to the front page, which offers the Mac game and the link for Chrome. Somebody invited to a race goes to the invitation instead.
+  // Safari can freeze on a game this size (Epic's open issue) and phones cannot run it, so they go to the front page, which offers the Mac game and the link for a computer. Somebody invited to a race goes to the invitation instead.
   const who = request.headers.get("User-Agent") ?? "";
-  if (/^\/play\/?$/.test(url.pathname) && /Safari\//.test(who) && !/Chrome|Chromium|Edg|OPR|Android/.test(who)) {
+  if (/^\/play\/?$/.test(url.pathname) && (/iPhone|iPad|Android|Mobile/.test(who) || (/Safari\//.test(who) && !/Chrome|Chromium|Edg|OPR/.test(who)))) {
     const room = url.searchParams.get("room") ?? "";
     return Response.redirect(new URL(/^[1-9]\d{4}$/.test(room) ? `/r/${room}` : "/", url).href, 302);
   }
