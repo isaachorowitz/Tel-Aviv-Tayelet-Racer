@@ -28,7 +28,8 @@ document.querySelector('meta[name="ue-ready"]').content = "game";
   if (send) ServiceWorker.prototype.postMessage = function (m, ...rest) { if (!open && m && m.type === "prefetch-late") later = () => send.call(this, m, ...rest); else send.call(this, m, ...rest); };
   window.addEventListener("ue-ready", () => { started = started || performance.now(); });
   const timer = setInterval(() => {
-    const d = window.ueBootDownload, now = performance.now(); if (!started) return; if (!d || !d.total || d.bytes >= .999 * d.total) inAt = inAt || now;
+    // Files kept from an earlier visit are not counted. So there is nothing to wait for if none came over the line, or no more are coming.
+    const d = window.ueBootDownload, now = performance.now(); if (!started) return; if (!d || !d.total || d.bytes >= .999 * d.total || !d.netBytes || now - Math.max(d.at, started) > 8000) inAt = inAt || now;
     // On a very slow line the page opens by itself, a minute after the game has started.
     if (!(inAt && now - Math.max(inAt, started) >= 700) && now - started < 60000) return;
     clearInterval(timer); open = true; window.ue.gameReady(); if (later) later();
