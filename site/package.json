@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --port 8799",
+    "dev": "X_LOCAL_OBSERVABILITY=false wrangler dev --port 8799",
     "check": "tsc --noEmit",
-    "test": "node --test test/",
+    "test": "node --test \"test/*.test.js\"",
     "deploy": "set -a; . ../release.env; wrangler deploy"
   },
   "dependencies": {

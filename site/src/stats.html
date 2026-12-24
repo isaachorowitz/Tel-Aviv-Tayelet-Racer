@@ -15,7 +15,7 @@ body { height: 100dvh; display: grid; grid-template-rows: auto auto minmax(0, 1f
 header { display: flex; justify-content: space-between; align-items: center; min-height: 32px; }
 h1 { font-size: 26px; font-weight: 760; }
 #state { color: #b9cbca; font-size: 15px; } #state.bad { color: #ff9a80; }
-dl { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 dl div { display: flex; flex-direction: column-reverse; padding: 14px 18px 16px; border-radius: 16px; background: #0f4252; }
 dl .live { background: #25c2b5; color: #04211f; }
 dt { font-size: 15px; color: #b9cbca; white-space: nowrap; } .live dt { color: inherit; }
@@ -26,9 +26,9 @@ table { width: 100%; border-collapse: collapse; }
 th, td { padding: 11px 14px; text-align: right; font-weight: 450; white-space: nowrap; border-bottom: 1px solid #1c4d5c; }
 th:first-child, td:first-child { text-align: left; padding-left: 0; }
 thead th { position: sticky; top: 0; background: #082a36; color: #b9cbca; font-size: 15px; }
-@media (max-width: 860px) { dl { grid-template-columns: repeat(3, 1fr); gap: 8px; } dl div { padding: 10px 12px 12px; } dd { font-size: 25px; } dt { font-size: 14px; } }
-@media (max-width: 480px) { dt { font-size: 13px; } }
-@media (max-width: 370px) { dl { grid-template-columns: repeat(2, 1fr); } dd { font-size: 22px; } }
+@media (max-width: 860px) { dl { gap: 8px; } dl div { padding: 10px 12px 12px; } dd { font-size: 25px; } dt { font-size: 14px; } }
+@media (max-width: 480px) { dl { grid-template-columns: repeat(2, 1fr); gap: 6px; } dl div { flex-direction: row-reverse; justify-content: space-between; align-items: center; padding: 8px 12px; } dd { font-size: 20px; } }
+@media (max-width: 370px) { dl div { padding: 7px 10px; } dt { font-size: 13px; } dd { font-size: 18px; } }
 </style>
 </head>
 <body>
@@ -40,9 +40,11 @@ thead th { position: sticky; top: 0; background: #082a36; color: #b9cbca; font-s
   <div><dt>Downloads</dt><dd id="downloads">–</dd></div>
   <div><dt>Races Started</dt><dd id="starts">–</dd></div>
   <div><dt>Finished</dt><dd id="finishes">–</dd></div>
+  <div><dt>Rooms Open</dt><dd id="rooms">–</dd></div>
+  <div><dt>In Rooms</dt><dd id="inRooms">–</dd></div>
 </dl>
 <div class="table" tabindex="0" role="region" aria-label="By Day"><table>
-  <thead><tr><th scope="col">Day</th><th scope="col">Players</th><th scope="col">New</th><th scope="col">Most at Once</th><th scope="col">Opened</th><th scope="col">Races</th><th scope="col">Finished</th><th scope="col">Downloads</th></tr></thead>
+  <thead><tr><th scope="col">Day</th><th scope="col">Players</th><th scope="col">New</th><th scope="col">Most at Once</th><th scope="col">Opened</th><th scope="col">Races</th><th scope="col">Finished</th><th scope="col">Online</th><th scope="col">Online Finished</th><th scope="col">Downloads</th></tr></thead>
   <tbody id="days"></tbody>
 </table></div>
 <script>
@@ -54,10 +56,10 @@ async function load() {
     const r = await fetch("/stats/data", { redirect: "error" });
     if (!r.ok) throw 0;
     const d = await r.json();
-    for (const k of ["now", "racing", "players", "downloads", "starts", "finishes"]) $(k).textContent = n(d[k]);
+    for (const k of ["now", "racing", "players", "downloads", "starts", "finishes", "rooms", "inRooms"]) $(k).textContent = n(d[k]);
     $("days").replaceChildren(...d.days.map((x) => {
       const tr = document.createElement("tr");
-      const cells = [x.day === d.today ? "Today" : label.format(new Date(x.day)), ...[x.players, x.new, x.peak, x.opens, x.starts, x.finishes, x.downloads].map(n)];
+      const cells = [x.day === d.today ? "Today" : label.format(new Date(x.day)), ...[x.players, x.new, x.peak, x.opens, x.starts, x.finishes, x.online, x.onlineDone, x.downloads].map(n)];
       tr.append(...cells.map((c) => Object.assign(document.createElement("td"), { textContent: c })));
       return tr;
     }));

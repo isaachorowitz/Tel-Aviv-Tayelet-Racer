@@ -21,6 +21,7 @@
 !/scripts/geo_probe.py
 !/scripts/look.py
 !/scripts/measure_kart.py
+!/scripts/net_compare.py
 !/scripts/plan_level.py
 !/scripts/planview.py
 !/scripts/profile.py

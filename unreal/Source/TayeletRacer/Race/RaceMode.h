@@ -3,9 +3,11 @@
 #include "GameFramework/GameModeBase.h"
 #include "Course.h"
 #include "Kart.h"
+#include "Net.h"
+#include "Hands.h"
 #include "RaceMode.generated.h"
 
-class ACameraActor; class UCameraComponent; class ARaceEnvironment; class ARaceEffects; class ABalagan; class ARaceSound; class ARaceTraffic; class SRaceHud;
+class ACameraActor; class UCameraComponent; class ARaceEnvironment; class ARaceEffects; class ABalagan; class ANaNach; class ARaceSound; class ARaceTraffic; class SRaceHud;
 
 UENUM() enum class EPhase : uint8 { Menu, Grid, Count, Race, Done };
 UENUM() enum class EView : uint8 { Chase, Far, Seat, Orbit };
@@ -28,6 +30,9 @@ public:
     AKart* Player() const { return Karts.IsValidIndex(PlayerAt) ? Karts[PlayerAt].Get() : nullptr; }
     float Clock() const { return RaceClock; }
     bool Paused() const { return bPaused; }
+    /** For people whose computer gets hot or loud: 30 frames a second and a lighter picture. Remembered. */
+    bool Cool() const { return bCool; }
+    void SetCool(bool b);
     void Pause(bool b);
     /** A beat of slow motion after a good hit. */
     void Drama(float Seconds, int32 KartIndex);
@@ -35,18 +40,25 @@ public:
     void Voice(AKart& K, const TCHAR* Kind);
     /** Menu preview of the chosen racer, course and hour. */
     void Preview(const FRaceSetup& S);
-    void Restart() { Begin(Setup); }
+    void Restart() { if (!Net->Online()) Begin(Setup); }
     float Gap(int32 KartIndex) const;
+    /** Racing with other people. Always there; Net->Online() says whether it is in use. */
+    TUniquePtr<Race::FNet> Net;
+    /** Whether this game decides what happens to this kart. */
+    bool Mine(const AKart& K) const { return !Net || Net->Mine(K); }
+    /** Tells the other games. Does nothing when racing alone. */
+    void Tell(const Race::FItemEvent& E) { if (Net) Net->Tell(E); }
     void Say(const FString& Big, const FString& Small, float For, FLinearColor C = FLinearColor::White);
 
     TArray<Race::FCourse> Courses; Race::FSurfaceMap Surface;
-    FRaceSetup Setup;
+    FRaceSetup Setup; TOptional<FRaceSetup> Soon;   // a race asked for before the whole city was here: it starts by itself
     EPhase Phase = EPhase::Menu; EView View = EView::Chase;
     UPROPERTY() TArray<TObjectPtr<AKart>> Karts;
     UPROPERTY() TObjectPtr<ARaceEnvironment> World3D;
     UPROPERTY() TObjectPtr<ACameraActor> Camera;
     UPROPERTY() TObjectPtr<ARaceEffects> Effects;
     UPROPERTY() TObjectPtr<ABalagan> Balagan;
+    UPROPERTY() TObjectPtr<ANaNach> NaNach;
     UPROPERTY() TObjectPtr<ARaceSound> Audio;
     UPROPERTY() TObjectPtr<ARaceTraffic> Traffic;
     TSharedPtr<SRaceHud> Hud;
@@ -57,6 +69,12 @@ public:
     float RaceClock = 0, PhaseTime = 0, Shake = 0;
     FString CallBig, CallSmall; float CallLeft = 0; FLinearColor CallColor;
     TArray<int32> Order;
+    /** The kart the camera follows after this player's own finish, while others are still racing. -1 for none. */
+    int32 Watching = -1;
+    /** The next picture starts afresh instead of gliding there. */
+    bool bCut = true;
+    /** A line of test results. */
+    void Note(const FString& Line) const;
 
 protected:
     void Simulate(float Dt);
@@ -69,23 +87,26 @@ protected:
     void ReadPad(float Dt);
     void Play(const FString& File);
     void Harness(float Dt);
+    bool Turn(float Dt);
     void Marks(AKart& K, float Dt);
     void ShowCourse();
     void Swing(AKart& K, float Dt);
     void Views();
     void Tour();
     void Stage();
+    void Home(AKart& K);
+    void Watch();
     FVector Ground(const FVector& P, FVector* Normal = nullptr) const;
     void Quality(int32 To);
     void Pace();
-    void Note(const FString& Line) const;
-    int32 Tier = 0; float Heavy = 0; bool bFixedTier = false;
-    float Pile = 0, KeySteer = 0; bool bPaused = false, bStaged = false;
-    FVector CamAt = FVector::ZeroVector; FRotator CamTo = FRotator::ZeroRotator; float CamFov = 80; bool bCut = true;
+    void Rest();
+    int32 Tier = 0; float Heavy = 0; bool bFixedTier = false, bCool = false;
+    float Pile = 0; Race::FHands Hands; bool bPaused = false, bStaged = false;
+    FVector CamAt = FVector::ZeroVector; FRotator CamTo = FRotator::ZeroRotator; float CamFov = 80;
     float Slow = 0; int32 SlowAt = -1, Counted = 9; TMap<const AKart*, TStaticArray<FVector, 4>> Rubber; float Menu = 0;
 
     // Test harness.
     bool bAuto = false, bViews = false, bTour = false; int32 TourAt = 0; double TourSince = 0; FString Folder; TArray<TPair<FString, FTransform>> Shots; int32 Shot = 0, Wait = 0;
     int32 Across = 0; float Tuck = 0;
-    TArray<float> Passed; float NextShot = 0, ShotGap = 0, Report = 0, Fall = 0; TArray<float> FrameMs, GpuMs; double Scale = 0; double Began = 0; int32 Loops = 0, Soft = 0;
+    TArray<float> Passed, Crossed; float NextShot = 0, ShotGap = 0, Report = 0, Fall = 0; TArray<float> FrameMs, GpuMs; double Scale = 0; double Began = 0; int32 Loops = 0, Soft = 0;
 };

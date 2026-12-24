@@ -8,7 +8,7 @@ const MaxPlayers = 2_000_000;
 const MaxKept = 12_000;
 
 /** The calendar day in Tel Aviv. */
-const Tlv = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" });
+export const Tlv = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" });
 
 /** One object holds every number. Players are random ids made on their own computer; nothing else about them is kept. */
 export class Counter extends DurableObject<Env> {

@@ -16,6 +16,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Savta Shosh at the wheel of a teal go-kart on the Tel Aviv promenade">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:creator" content="@iowitz">
 <link rel="icon" href="/icon.png" type="image/png">
 <link rel="apple-touch-icon" href="/icon.png">
 <link rel="preload" href="/rubik760.woff2" as="font" type="font/woff2" crossorigin>
@@ -35,24 +36,34 @@
     <h1><span class="over"><span>Tel Aviv</span><span lang="he" dir="rtl">טיילת תל אביב</span></span>Tayelet Racer</h1>
     <svg class="waves" viewBox="0 0 340 22" preserveAspectRatio="none" aria-hidden="true"><path stroke="#ff5b38" d="M0 5q17-7 34 0t34 0 34 0 34 0 34 0 34 0 34 0 34 0 34 0 34 0"/><path stroke="#ffc93c" d="M0 11q17-7 34 0t34 0 34 0 34 0 34 0 34 0 34 0 34 0 34 0 34 0"/><path stroke="#25c2b5" d="M0 17q17-7 34 0t34 0 34 0 34 0 34 0 34 0 34 0 34 0 34 0 34 0"/></svg>
     </div>
-    <p class="lead">Race seven computer rivals along the real Tel Aviv seafront, from the Carlton to Charles Clore Park.</p>
+    <p class="lead">Race up to seven other people, or computer rivals, along the real Tel Aviv seafront.</p>
     <div class="ways">
-      <div><a class="go" href="/play/">Play in Browser</a><ul class="needs"><li>Free</li><li>Chrome or Edge</li><li>480 MB</li></ul></div>
-      <div class="mac"><a class="go plain" href="/download">Download for Mac</a><ul class="needs"><li>3 GB</li><li>M2 or newer</li><li>macOS 15 or later</li></ul></div>
+      <div class="way play"><h2>Play Online</h2><a class="go" href="/play/">Play Now</a><a class="go friends" href="/play/?room=new">Race Friends</a><ul class="needs"><li>Free</li><li>Chrome or Edge</li><li>400 MB</li></ul></div>
+      <div class="way mac"><h2>Download</h2><a class="go plain" href="/download">Download for Mac</a><p class="best">The sharpest picture. Works offline.</p><ul class="needs"><li>3 GB</li><li>M2 or newer</li><li>macOS 15 or later</li></ul></div>
     </div>
   </div>
 </header>
 <main>
+  <section class="watch" id="watch" hidden aria-labelledby="film">
+    <h2 id="film">Watch the Game</h2>
+    <button class="clip" type="button" aria-label="Play the Film"><img src="/film.webp" width="1280" height="720" loading="lazy" alt=""><svg viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="44"/><path d="M35 27v34l28-17z"/></svg></button>
+    <a class="maker" href="https://x.com/iowitz">@iowitz on X</a>
+  </section>
+  <section class="side" aria-labelledby="friends">
+    <div><h2 id="friends">Race Your Friends</h2><p>Make a room, send the link, and up to eight of you race at once. Computer rivals fill the empty karts.</p><a class="go friends" href="/play/?room=new">Race Friends</a></div>
+    <img src="/lobby.webp" width="1600" height="900" loading="lazy" alt="A room with its five-digit number, the players in it and the course they will race">
+  </section>
   <section aria-labelledby="courses">
-    <h2 id="courses">Three 3.5 km Courses</h2>
+    <h2 id="courses">Four Courses</h2>
     <div class="courses">
       <figure><img src="/boardwalk.webp" width="1200" height="800" loading="lazy" alt="Karts on the paved promenade beside the beach"><figcaption>Boardwalk</figcaption></figure>
       <figure><img src="/street.webp" width="1200" height="800" loading="lazy" alt="Karts on the road between the hotels and the sea"><figcaption>Street</figcaption></figure>
       <figure><img src="/mixed.webp" width="1200" height="800" loading="lazy" alt="Karts on the patterned promenade beside the sea at Charles Clore Park"><figcaption>Sea to Street</figcaption></figure>
+      <figure><img src="/uman.webp" width="1200" height="800" loading="lazy" alt="Karts racing past lit market stalls at dusk in Uman"><figcaption>Uman</figcaption></figure>
     </div>
   </section>
   <section aria-labelledby="racers">
-    <h2 id="racers">Eight Racers</h2>
+    <h2 id="racers">Nine Racers</h2>
     <ul class="racers">
       <li class="savta"><img src="/racers/savta.webp" width="512" height="512" loading="lazy" alt=""><h3>Savta Shosh</h3><p>“Did you eat? Eat my dust.”</p></li>
       <li class="shuki"><img src="/racers/shuki.webp" width="512" height="512" loading="lazy" alt=""><h3>Shuki the Lifeguard</h3><p>“You in the kart! Move left! LEFT!”</p></li>
@@ -62,19 +73,30 @@
       <li class="dudu"><img src="/racers/dudu.webp" width="512" height="512" loading="lazy" alt=""><h3>Dudu Exit</h3><p>“We are pre-revenue and post-corner.”</p></li>
       <li class="noga"><img src="/racers/noga.webp" width="512" height="512" loading="lazy" alt=""><h3>Noga Waves</h3><p>“Chill. I already won.”</p></li>
       <li class="kobi"><img src="/racers/kobi.webp" width="512" height="512" loading="lazy" alt=""><h3>Kobi Express</h3><p>“Two minutes, I’m downstairs!”</p></li>
+      <li class="simcha"><img src="/racers/simcha.webp" width="512" height="512" loading="lazy" alt=""><div><h3>Simcha Na Nach</h3><p>“It is a great mitzvah to pass you.”</p></div></li>
     </ul>
   </section>
   <section aria-labelledby="items">
     <h2 id="items">Balagan Mode</h2>
     <p class="intro">Race with items, or pick Simulation for karts only.</p>
     <ul class="items">
+      <li><img src="/items/cooler.webp" width="256" height="256" loading="lazy" alt=""><h3>Cooler</h3><p>Drive through it for an item</p></li>
+      <li><img src="/items/schug.webp" width="256" height="256" loading="lazy" alt=""><h3>Schug</h3><p>Burns the eyes of everyone ahead</p></li>
+      <li><img src="/items/chickpeas.webp" width="256" height="256" loading="lazy" alt=""><h3>Chickpeas</h3><p>Spill out of your exhaust</p></li>
       <li><img src="/items/hummus.webp" width="256" height="256" loading="lazy" alt=""><h3>Hummus</h3><p>Drop it behind you</p></li>
       <li><img src="/items/falafel.webp" width="256" height="256" loading="lazy" alt=""><h3>Falafel</h3><p>Fires three, straight ahead</p></li>
       <li><img src="/items/matkot.webp" width="256" height="256" loading="lazy" alt=""><h3>Matkot Ball</h3><p>Chases the kart in front</p></li>
+      <li><img src="/items/watermelon.webp" width="256" height="256" loading="lazy" alt=""><h3>Watermelon</h3><p>Rolls up the road</p></li>
       <li><img src="/items/limonana.webp" width="256" height="256" loading="lazy" alt=""><h3>Limonana</h3><p>Turbo</p></li>
       <li><img src="/items/krembo.webp" width="256" height="256" loading="lazy" alt=""><h3>Krembo</h3><p>Takes one hit for you</p></li>
+      <li><img src="/items/ticket.webp" width="256" height="256" loading="lazy" alt=""><h3>Parking Ticket</h3><p>Slows the leader down</p></li>
+      <li><img src="/items/scooter.webp" width="256" height="256" loading="lazy" alt=""><h3>Scooter</h3><p>Drives itself past everyone</p></li>
       <li><img src="/items/kafkaf.webp" width="256" height="256" loading="lazy" alt=""><h3>Savta’s Slipper</h3><p>Finds the leader</p></li>
     </ul>
+  </section>
+  <section class="side turned" aria-labelledby="nanach">
+    <div><h2 id="nanach">Na Nach Nachma Nachman Me’uman</h2><p>The van is parked on the course with the music up. Drive through all five words and your kart joins the dancing.</p></div>
+    <img src="/nanach.webp" width="1600" height="900" loading="lazy" alt="Savta Shosh racing along the beach with a dancer on each side of the kart and Na Nach Nachma Nachman Meuman in big letters above">
   </section>
   <section aria-labelledby="controls">
     <h2 id="controls">Controls</h2>
@@ -82,9 +104,10 @@
       <thead><tr><th scope="col">Action</th><th scope="col">Keyboard</th><th scope="col">Gamepad</th></tr></thead>
       <tbody>
         <tr><th scope="row">Drive</th><td><span class="keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span> or arrows</td><td>Triggers and left stick</td></tr>
-        <tr><th scope="row">Slide</th><td><kbd>Space</kbd></td><td><kbd>B</kbd></td></tr>
+        <tr><th scope="row">Slide</th><td>Hold <kbd>Space</kbd> in a turn, let go for a boost</td><td>Hold <kbd>B</kbd></td></tr>
         <tr><th scope="row">Use Item</th><td><kbd>E</kbd></td><td><kbd>X</kbd></td></tr>
         <tr><th scope="row">Horn</th><td><kbd>H</kbd></td><td>Press left stick</td></tr>
+        <tr><th scope="row">Radio</th><td><kbd>N</kbd></td><td>D-pad up</td></tr>
         <tr><th scope="row">Camera</th><td><kbd>C</kbd></td><td>Press right stick</td></tr>
         <tr><th scope="row">Back on Track</th><td><kbd>R</kbd></td><td><kbd>Y</kbd></td></tr>
       </tbody>
@@ -92,13 +115,15 @@
   </section>
   <div class="again">
     <div class="ways">
-      <div><a class="go" href="/play/">Play in Browser</a><ul class="needs"><li>Free</li><li>Chrome or Edge</li><li>480 MB</li></ul></div>
-      <div class="mac"><a class="go plain" href="/download">Download for Mac</a><ul class="needs"><li>3 GB</li><li>M2 or newer</li><li>macOS 15 or later</li></ul></div>
+      <div class="way play"><h2>Play Online</h2><a class="go" href="/play/">Play Now</a><a class="go friends" href="/play/?room=new">Race Friends</a><ul class="needs"><li>Free</li><li>Chrome or Edge</li><li>400 MB</li></ul></div>
+      <div class="way mac"><h2>Download</h2><a class="go plain" href="/download">Download for Mac</a><p class="best">The sharpest picture. Works offline.</p><ul class="needs"><li>3 GB</li><li>M2 or newer</li><li>macOS 15 or later</li></ul></div>
     </div>
   </div>
 </main>
 <footer>
-  <p>The game counts players with a random number: when it is open, and races started and finished. No name, account or location.</p>
+  <a class="credit" href="https://ziplyne.agency/">Built by <img src="/ziplyne.webp" width="480" height="109" loading="lazy" alt="ZipLyne"></a>
+  <a class="maker" href="https://x.com/iowitz">Made by Isaac Horowitz, @iowitz on X</a>
+  <p>The game counts players with a random number: when it is open, and races started and finished. No name, account or location. A name typed for a race with friends is shown to the people in that race and deleted when it closes.</p>
   <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL, and Tel Aviv-Yafo Municipality. Skies from Poly Haven. Type is Rubik. Made with Unreal Engine.</p>
 </footer>
 </body>

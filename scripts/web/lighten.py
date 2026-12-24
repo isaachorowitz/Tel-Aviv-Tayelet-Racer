@@ -34,19 +34,18 @@ def budget(n,t):
     if n.endswith(('_Shell','_Foreshore')): return 5000
     return 6000
 SCANNED=('C_','D_','B_','P_','E_Tyres')   # their pictures tear when too few triangles are left, so they keep more of them far away
-ONLY=os.environ.get('LIGHT','')   # meshes or pictures: one half of the work
-SOME=tuple(os.environ.get('NAMES','').split())   # only meshes whose names start like this, freshly copied
+CHANGED=set(Path(os.environ['CHANGED']).read_text().split()) if os.environ.get('CHANGED') else None   # only these packages, freshly copied: reducing a reduced model again would only make it worse
 t0=time.time();count=faces=0;save=[];report={};dims={}
 def flush():
     for a in save: L.save_loaded_asset(a,False)
     save.clear();u.SystemLibrary.collect_garbage()
 for p in sorted(seen):
+    if CHANGED is not None and p not in CHANGED: continue
     a=R.get_assets_by_package_name(p)
     if not a: continue
     kind=str(a[0].asset_class_path.asset_name)
-    if kind=='StaticMesh' and ONLY!='pictures':
+    if kind=='StaticMesh':
         n=p.rsplit('/',1)[1]
-        if SOME and not n.startswith(SOME): continue
         m=L.load_asset(p);t=m.get_num_triangles(0)
         if m.get_editor_property('nanite_settings').enabled: s=m.get_editor_property('nanite_settings');s.set_editor_property('enabled',False);m.set_editor_property('nanite_settings',s);t=m.get_static_mesh_description(0).get_triangle_count() if m.get_static_mesh_description(0) else t
         b=min(budget(n,t),t);o=u.StaticMeshReductionOptions();o.set_editor_property('auto_compute_lod_screen_size',False)
@@ -55,10 +54,10 @@ for p in sorted(seen):
         o.set_editor_property('reduction_settings',[u.StaticMeshReductionSettings(percent_triangles=x,screen_size=y) for x,y in steps])
         if len(steps)>1 or b<t: S.set_lods(m,o)
         m.set_editor_property('generate_mesh_distance_field',False);faces+=b;count+=1;report[n]=(t,b);save.append(m)
-    elif kind=='Texture2D' and ONLY!='meshes':
+    elif kind=='Texture2D':
         # The size on record: a picture that is still being built reports a stand-in's size.
         n=p.rsplit('/',1)[1];w=max(int(v) for v in str(a[0].get_tag_value('Dimensions')).split('x'))
-        cap=4096 if n.startswith('Sky_') else 2048 if '/Interface/' in p or n.startswith(('UI_','Title','Logo')) else 1024 if any(q in p for q in('/Race/Cast','/Race/Kart','/Race/Materials','/Race/Items')) else 512
+        cap=4096 if n.startswith('Sky_') else 256 if n.endswith(('_N','_O','_M')) and any(q in p for q in('/Race/Beach/','/Race/Street/','/Race/Dress/','/Race/Landmarks/')) else 512 if '/Race/Items' in p and n.endswith(('_N','_O','_M')) else 2048 if '/Interface/' in p or n.startswith(('UI_','Title','Logo')) else 1024 if any(q in p for q in('/Race/Cast','/Race/Kart','/Race/Materials','/Race/Items')) else 512
         if w>cap: x=L.load_asset(p);x.set_editor_property('max_texture_size',cap);save.append(x);dims[n]=(w,cap)
     if len(save)>=60: flush();u.log('LIGHT %d meshes %d faces %.0fs'%(count,faces,time.time()-t0))
 flush();J=ROOT/'light.json';old=json.loads(J.read_text()) if J.exists() else {}

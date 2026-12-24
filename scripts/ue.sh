@@ -16,7 +16,11 @@ case "$action" in
   build|game)
     target=TayeletRacer; config=${CONFIG:-Development}
     if [[ "$action" = build ]]; then target=TayeletRacerEditor; config=Development; set -- -NoEngineChanges "$@"; fi
-    exec "$engine/Build/BatchFiles/Mac/Build.sh" "$target" Mac "${config}" -Project="$project" -architecture=arm64 -MaxParallelActions=8 -NoHotReloadFromIDE -Log="$logs/$target-build.log" "$@" ;;
+    # Several builds may start at once: they take turns.
+    turn="$HOME/Library/Caches/tayelet-racer/build.turn"; mkdir -p "${turn%/*}"
+    until mkdir "$turn" 2>/dev/null; do if ! kill -0 "$(cat "$turn/pid" 2>/dev/null || echo $$)" 2>/dev/null; then rm -f "$turn/pid"; rmdir "$turn" 2>/dev/null || true; else sleep 2; fi; done
+    echo $$ > "$turn/pid"; trap 'rm -f "$turn/pid"; rmdir "$turn"' EXIT
+    "$engine/Build/BatchFiles/Mac/Build.sh" "$target" Mac "${config}" -Project="$project" -architecture=arm64 -MaxParallelActions=8 -NoHotReloadFromIDE -WaitMutex -Log="$logs/$target-build.log" "$@" ;;
   python)
     script="$1"; shift
     exec "$editor" "$project" -run=pythonscript -script="$root/$script" -NullRHI "${common[@]}" -abslog="$logs/$(basename "$script" .py).log" "$@" ;;

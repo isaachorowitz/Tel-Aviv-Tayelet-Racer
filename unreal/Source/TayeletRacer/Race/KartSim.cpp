@@ -18,6 +18,10 @@ namespace Race
         Pose.P = Ground + FVector(0, 0, T.Centre - T.Mass * 9.81f / (4.f * T.Spring) + .012);
         Pose.Q = FQuat(FVector::UpVector, Yaw);
         Last = Pose; V = W = G = FVector::ZeroVector; RearSpin = 0; SpinOut = Boost = SteerAngle = 0;
+        SlideDir = SlideSteer = AirTime = ContactTime = RubTime = PushSide = 0;
+        Grace = Reenter = Settle = Recovery = Counter = 0;
+        LastTravel = RoadDir = FVector::ZeroVector;
+        bReleased = false;
         for (auto& X : Wheel) { X.Spin = 0; X.Load = 0; }
     }
     float FKartSim::SlipAngle() const
@@ -27,9 +31,133 @@ namespace Race
     }
     void FKartSim::Impulse(const FVector& J, const FVector& At, float Twist)
     {
+        const FVector Up = Pose.Q.GetUpVector();
+        const FVector Planar = V - Up * FVector::DotProduct(V, Up);
+        if (T.bArcade)
+        {
+            // A brush is harmless. Repeated contact supports the kart and cannot earn a boost.
+            if (ContactTime <= 0) RubTime = 0;
+            const float Hit = float(J.Size() / T.Mass);
+            if (Hit >= 6.f) Recovery = .45f;
+            if (RubTime >= .18f) CancelSlide();
+            else if (Hit >= SlideHit) CancelSlide(Hit);
+            ContactTime = .18f;
+            PushSide = float(FMath::Sign(FVector::DotProduct(J, Pose.Q.GetRightVector())));
+        }
         V += J / T.Mass;
+        if (T.bArcade && Planar.Size() > 5 && J.Size() < .5 * Planar.Size() * T.Mass)
+        {
+            // A glancing blow redirects more of the kart's momentum than it takes away.
+            const FVector Out = V - Up * FVector::DotProduct(V, Up);
+            V += Out.GetSafeNormal() * (.75 * FMath::Max(0., Planar.Size() - Out.Size()));
+            V += (J - Up * FVector::DotProduct(J, Up)).GetSafeNormal() * FMath::Min(1., J.Size() / T.Mass * .35);
+        }
         const FVector L = Pose.Q.UnrotateVector(FVector::CrossProduct(At - Pose.P, J));
         W += Pose.Q.RotateVector(L / T.Inertia) * Twist;
+    }
+    void FKartSim::CancelSlide(float Hit)
+    {
+        if (Hit < SlideHit || Hit >= 6.f) Grace = 0;
+        else if (SlideDir || bReleased) Grace = .3f;
+        SlideDir = 0;
+        bReleased = bReleased && Grace > 0;
+        Reenter = .65f;
+    }
+    void FKartSim::Arcade(float Dt, const FKartInput& In, int32 Grounded, FVector& Force, FVector& Torque)
+    {
+        const FVector Up = Pose.Q.GetUpVector(), Local = Pose.Q.UnrotateVector(V);
+        const float Speed = float(Local.Size2D());
+        AirTime = Grounded ? 0.f : AirTime + Dt;
+        ContactTime = FMath::Max(0.f, ContactTime - Dt);
+        Recovery = FMath::Max(0.f, Recovery - Dt);
+        if (ContactTime > 0) RubTime += Dt;
+        Grace = FMath::Max(0.f, Grace - Dt);
+        Reenter = FMath::Max(0.f, Reenter - Dt);
+        if (!In.Hand)
+        {
+            Reenter = 0;
+            if (Grace > 0) { bReleased = true; Grace = 0; }
+        }
+        if (SpinOut > 0 || Speed < 4 || (SlideDir && AirTime > .65f) || Up.Z < .65)
+        {
+            if (SlideDir || SpinOut > 0) CancelSlide();
+            // A pinned kart needs to pivot even when the tires have no rolling speed.
+            if (Grounded && SpinOut <= 0 && ContactTime > 0 && Speed < 4 && In.Throttle > .1f)
+                Torque += Up * ((In.Steer * 2.8f - FVector::DotProduct(W, Up)) * T.Inertia.Z * 32. - FVector::DotProduct(Torque, Up));
+            return;
+        }
+        if (Local.X < 0 && In.Throttle <= .01f && !SlideDir) return;
+        if (!In.Hand)
+        {
+            if (SlideDir) { bReleased = true; SlideDir = 0; }
+        }
+        else if (!SlideDir && Reenter <= 0 && Grounded >= 2 && Local.X > 5 && FMath::Abs(In.Steer) > .01f)
+        {
+            SlideDir = FMath::Sign(In.Steer);
+            LastTravel = V;
+            // Spend a little forward speed on the hop so repeated hops never help on a straight.
+            V += Up * .68f - Pose.Q.GetForwardVector() * .2f;
+        }
+        SlideSteer = SlideDir * FMath::Clamp(In.Steer, -1.f, 1.f);
+        const float Slip = float(FMath::Atan2(Local.Y, Local.X));
+
+        float Grip = 0, Roll = 0;
+        for (const auto& X : Wheel) if (X.bGround)
+        {
+            Grip += GripOf(X.Surface).Mu;
+            Roll += GripOf(X.Surface).Roll;
+        }
+        const float Traction = FMath::Min(1.f, Grip * T.Grip / (1.4f * FMath::Max(1, Grounded)));
+        // Turn the path independently of the nose. Keep suspension, grade and vertical velocity.
+        const FVector Along = (V - Up * FVector::DotProduct(V, Up)).GetSafeNormal();
+        const FVector Across = FVector::CrossProduct(Up, Along);
+        const float Lock = FMath::Clamp(24.f / Speed, .8f, 1.3f);
+        // Unwind the turn quickly, then hold a nearly straight path.
+        Counter = SlideSteer < 0 ? Counter + Dt : 0.f;
+        const float Unwind = FMath::Clamp(1.f - Counter / .55f, 0.f, 1.f);
+        const float Arc = .5f + (SlideSteer < 0 ? .5f + .32f * Unwind : .43f) * SlideSteer;
+        const float Steering = FMath::Clamp(In.Steer * 1.04f, -.67f, .67f);
+        float Turn = Traction * Lock * (SlideDir ? SlideDir * Arc : Steering);
+        if (!Grounded || In.Hand || SlideDir) Settle = 0;
+        else if (In.Steer != 0) { Settle = 1.6f; RoadDir = FVector::ZeroVector; }
+        else if (Settle > 0)
+        {
+            // Remember the road on release. A bend ends the correction rather than steering for the driver.
+            const FVector Road = Along * FMath::Cos(In.Road) + Across * FMath::Sin(In.Road);
+            if (RoadDir.SizeSquared() == 0)
+            {
+                RoadDir = Road;
+                if (FMath::Abs(In.Road) < .013f) Settle = 0;
+            }
+            Settle -= Dt;
+            if (FMath::Abs(In.Road) > .15f || FVector::DotProduct(RoadDir, Road) < .9995) Settle = 0;
+            else if (Settle > 0) Turn = Traction * In.Road * 2.5f;
+        }
+        if (ContactTime > 0 && Turn * PushSide < 0) Turn *= .5f;
+        const float Want = SlideDir * (.165f + .012f * SlideSteer);
+        const float Align = FMath::Clamp((Slip + Want) * (SlideDir ? 9.f : 13.f), -2.5f, 2.5f);
+        // Beyond normal slide angles the path may be blocked. Turn the nose back toward travel instead.
+        const float Freedom = FMath::Clamp((.36f - FMath::Abs(Slip)) / .15f, 0.f, 1.f);
+        const float Swing = Grounded && Recovery <= 0 ? Align * .95f * Freedom : 0.f;
+        const float Yaw = Turn + Align - Swing;
+        Torque += Up * ((Yaw - FVector::DotProduct(W, Up)) * T.Inertia.Z * 32. - FVector::DotProduct(Torque, Up));
+        if (!Grounded) return;
+        const FVector Gravity(0, 0, -9.81 * T.Mass);
+        Force += Across * (T.Mass * Speed * (Turn - Swing) - FVector::DotProduct(Force - Gravity, Across));
+        if (SlideDir || Boost > 0)
+        {
+            const float Limit = T.TopSpeed * (Boost > 0 ? 1.22f : .99f);
+            const float Power = T.Power / (T.Mass * Speed);
+            const float Pull = (Boost > 0 && In.Brake < .01f ? 10.f : FMath::Min(8.f, Power + 2.f * FMath::Clamp(Arc * 2.f, 0.f, 1.f)) * In.Throttle) * FMath::Clamp((Limit - Speed) / 6.f, 0.f, 1.f);
+            const float Drive = Traction * (Pull - 12.f * In.Brake) - 9.81f * Roll / Grounded;
+            Force += Along * (T.Mass * Drive - FVector::DotProduct(Force - Gravity, Along));
+        }
+        // A single impulse never pays the drag of sustained contact.
+        if (ContactTime > .12f && RubTime > .12f)
+        {
+            const float Rub = FMath::Clamp((RubTime - .12f) / .45f, 0.f, 1.f);
+            Force -= Along * (T.Mass * Rub * FMath::Clamp((Speed - 20.f) * 1.8f, 0.f, 12.f));
+        }
     }
     void FKartSim::Step(float Dt, const FKartInput& In, const FContact (&Contact)[4])
     {
@@ -71,7 +199,8 @@ namespace Race
             Point[I] = M - Up * Reach2;
             const FVector VP = V + FVector::CrossProduct(W, Point[I] - Pose.P);
             const float Rate = float(-FVector::DotProduct(VP, C.Normal));
-            float Fz = T.Spring * Press + T.Damper * Rate + (Press > .045f ? 140000.f * (Press - .045f) : 0.f);
+            const float Travel = T.bArcade ? FMath::Min(Press, .05f) : Press;
+            float Fz = T.Spring * Travel + T.Damper * Rate + (Travel > .045f ? 140000.f * (Travel - .045f) : 0.f);
             Fz = FMath::Clamp(Fz, 0.f, T.Mass * 9.81f * 5.f);
             X.Load = Fz; X.bGround = true; X.Surface = C.Surface; ++Grounded;
             N[I] = C.Normal;
@@ -110,9 +239,10 @@ namespace Race
             Push = FMath::Min(Push, FMath::Lerp(Push, Limit * .86f, FMath::Min(1.f, T.Assist * 1.35f)));
         }
         const float R = T.RadiusR, AxleI = .125f;
-        float BrakeRear = Brake * T.BrakeForce * T.BrakeRear * R + (In.Hand ? 900.f * R : 0.f);
+        const bool HandBrake = In.Hand && (!T.bArcade || (Speed < 4.f && In.Throttle < .01f));
+        float BrakeRear = Brake * T.BrakeForce * T.BrakeRear * R + (HandBrake ? 900.f * R : 0.f);
         float BrakeFront = Brake * T.BrakeForce * (1 - T.BrakeRear) * T.RadiusF * .5f;
-        if (T.Assist > .2f && !In.Hand && RearLoad > 0) BrakeRear = FMath::Min(BrakeRear, RearLoad * (Mu[2] + Mu[3]) * .5f * R * FMath::Lerp(1.5f, .25f, T.Assist));
+        if (T.Assist > .2f && !HandBrake && RearLoad > 0) BrakeRear = FMath::Min(BrakeRear, RearLoad * (Mu[2] + Mu[3]) * .5f * R * FMath::Lerp(1.5f, .25f, T.Assist));
 
         // The rear axle is solid. It is solved implicitly because the tire is far stiffer than the axle is heavy.
         const float Peak = .105f, PeakSide = .125f;
@@ -156,8 +286,9 @@ namespace Race
             const FVector J = WF[I] * (F * K - Roll) + WR[I] * (F * A);
             Force += J; Torque += FVector::CrossProduct(Point[I] - Pose.P, J);
         }
+        if (T.bArcade) Arcade(Dt, In, Grounded, Force, Torque);
         Force -= V * V.Size() * T.Drag * (Boost > 0 ? .8f : 1.f);
-        if (SpinOut <= 0 && Grounded > 1)
+        if (SpinOut <= 0 && Grounded > 1 && !(T.bArcade && Local.X >= 4.))
         {
             // Calm yaw that the front tires did not ask for. The handbrake releases it so a slide can be started on purpose.
             const float Ask = Speed * FMath::Tan(SteerAngle) / (T.Front + T.Rear) * float(FMath::Sign(Local.X));

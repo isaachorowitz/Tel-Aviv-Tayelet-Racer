@@ -1,16 +1,35 @@
 #include "RaceEnvironment.h"
+#include "Frames.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Level.h"
+#include "Engine/LevelStreamingDynamic.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/TextureCube.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
+#include "Misc/PackageName.h"
+#include "RaceMode.h"
+#if PLATFORM_WASM
+#include <emscripten.h>
+#endif
+
+static const TCHAR* RestMap = TEXT("/Game/Race/Tayelet_Rest");
+/** The page has everything the menu needs. Anything of the second download read before this is fetched twice. */
+static bool PageReady()
+{
+#if PLATFORM_WASM
+    return MAIN_THREAD_EM_ASM_INT({ return /^$|click|lifted/.test(document.body.dataset.cover || "") ? 1 : 0; }) != 0;
+#else
+    return true;
+#endif
+}
 
 ARaceEnvironment::ARaceEnvironment()
 {
@@ -84,8 +103,30 @@ void ARaceEnvironment::Pulse(float Speed, float Hit)
 {
     auto& P = Grade->Settings; P.SceneFringeIntensity = .10f + .55f * Hit; P.VignetteIntensity = .28f + .14f * FMath::Clamp(Speed / 32.f, 0.f, 1.f);
 }
+void ARaceEnvironment::BeginPlay() { Super::BeginPlay(); Race::KeepFrames(); bRest = FPackageName::DoesPackageExist(RestMap); }
+void ARaceEnvironment::Finish() { for (int32 I = 0; I < 4 && bRest; ++I) Bring(true); }
+void ARaceEnvironment::Bring(bool bNow)
+{
+    const auto* Mode = GetWorld()->GetAuthGameMode<ARaceMode>(); const bool bRacing = bNow || (Mode && Mode->Phase != EPhase::Menu);
+    if (!Rest)
+    {
+        if (!bRacing && !bWanted) { if (Clock < Asked) return; Asked = Clock + .5f; if (!PageReady()) return; }
+        bool bOk = false; Rest = ULevelStreamingDynamic::LoadLevelInstance(this, RestMap, FVector::ZeroVector, FRotator::ZeroRotator, bOk); if (!Rest) { bRest = false; return; }
+        Rest->SetShouldBeVisible(false);
+    }
+    // A race needs the road under it, so one that starts too early stands still until the city is here.
+    if (bRacing) { Rest->bShouldBlockOnLoad = true; GetWorld()->FlushLevelStreaming(); }
+    if (Rest->IsLevelLoaded() && !Rest->GetShouldBeVisibleFlag()) { Sort(); Rest->SetShouldBeVisible(true); if (bRacing) GetWorld()->FlushLevelStreaming(); }
+    if (Rest->IsLevelVisible()) { Sort(); bRest = false; UE_LOG(LogTemp, Display, TEXT("RACE_WHOLE %.1f"), Clock); }
+}
+void ARaceEnvironment::Sort() const
+{
+    // Each course has dressing of its own. ARaceMode::ShowCourse does this for what was there when the course was chosen.
+    const auto* Mode = GetWorld()->GetAuthGameMode<ARaceMode>(); if (!Mode || !Rest->GetLoadedLevel()) return; const FName Mine(*(TEXT("Only_") + Mode->Course().Id));
+    for (AActor* A : Rest->GetLoadedLevel()->Actors) if (A) for (const FName& T : A->Tags) if (T.ToString().StartsWith(TEXT("Only_"))) { A->SetActorHiddenInGame(T != Mine); break; }
+}
 void ARaceEnvironment::Tick(float Dt)
 {
-    Super::Tick(Dt); Clock += Dt;
+    Super::Tick(Dt); Clock += Dt; if (bRest) Bring();
     if (Climate) { Climate->SetScalarParameterValue(TEXT("Clock"), Clock); Climate->SetScalarParameterValue(TEXT("SignalTime"), Clock); }
 }

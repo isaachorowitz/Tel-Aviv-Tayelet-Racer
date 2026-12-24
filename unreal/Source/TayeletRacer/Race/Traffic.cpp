@@ -1,4 +1,6 @@
 #include "Traffic.h"
+#include "RaceEnvironment.h"
+#include "RaceMode.h"
 #include "Algo/BinarySearch.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Dom/JsonObject.h"
@@ -9,7 +11,8 @@
 #include "Serialization/JsonSerializer.h"
 
 ARaceTraffic::ARaceTraffic() { PrimaryActorTick.bCanEverTick = true; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); }
-void ARaceTraffic::Load()
+void ARaceTraffic::Load() { bWaiting = true; }
+void ARaceTraffic::Fill()
 {
     FString Text; TSharedPtr<FJsonObject> O;
     if (!FFileHelper::LoadFileToString(Text, *(FPaths::ProjectContentDir() / TEXT("Survey/traffic.json"))) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), O)) return;
@@ -38,7 +41,9 @@ FTransform ARaceTraffic::Spot(float At) const
 void ARaceTraffic::Show(bool b) { SetActorHiddenInGame(!b); SetActorTickEnabled(b); }
 void ARaceTraffic::Tick(float Dt)
 {
-    Super::Tick(Dt); if (!Cars.Num()) return;
+    // In the browser the cars are part of the second download, so the lane fills when that is in.
+    Super::Tick(Dt); if (bWaiting) { const auto* Mode = GetWorld()->GetAuthGameMode<ARaceMode>(); if (!Mode || !Mode->World3D || !Mode->World3D->Whole()) return; bWaiting = false; Fill(); }
+    if (!Cars.Num()) return;
     // One pace for the whole lane, breathing a little, so nobody runs into the car ahead.
     Was = Moves; Clock += Dt; const float Step = (980.f + 260.f * FMath::Sin(Clock * .21f)) * Dt, Whole = Along.Last();
     for (FCar& C : Cars) { C.At += Step; const bool Back = C.At > Whole; if (Back) C.At -= Whole; Moves[C.Kind][C.Slot] = Spot(C.At); if (Back) Was[C.Kind][C.Slot] = Moves[C.Kind][C.Slot]; }

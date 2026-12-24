@@ -1,7 +1,11 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import stats from "./stats.html";
 import { play } from "./play";
+import { invite } from "./invite";
+import { lobby, rooms } from "./rooms";
 export { Counter } from "./counter";
+export { Lobby } from "./lobby";
+export { Room } from "./room";
 
 const Id = /^[0-9a-f]{32}$/;
 const Events = ["", "open", "start", "finish"] as const;
@@ -54,7 +58,10 @@ async function figures(request: Request, env: Env, path: string) {
   // LOCAL exists only in .dev.vars, which is never deployed, for looking at the page on this machine.
   const local = (env as { LOCAL?: string }).LOCAL === "yes";
   if (!local && !(await signedIn(request, env))) return new Response("Sign in needed", { status: 403, headers: { "Cache-Control": "no-store" } });
-  if (path === "/stats/data") return json(await counter(env).figures());
+  if (path === "/stats/data") {
+    const [all, online] = await Promise.all([counter(env).figures(), lobby(env).figures()]), days = new Map(online.days.map((d) => [d.day, d]));
+    return json({ ...all, ...online, days: all.days.map((d) => ({ online: 0, onlineDone: 0, ...d, ...days.get(d.day as string) })) });
+  }
   if (path !== "/stats") return new Response("Not found", { status: 404 });
   return new Response(stats, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
 }
@@ -65,6 +72,8 @@ export default {
     if (path === "/api/beat") return beat(request, env);
     if (path === "/api/now") return now(request, env, ctx);
     if (path === "/download") return download(request, env, ctx);
+    if (path === "/api/rooms" || path.startsWith("/api/rooms/")) return rooms(request, env, path);
+    if (path === "/r" || path.startsWith("/r/")) return invite(request, env, path);
     if (path === "/play" || path.startsWith("/play/")) return play(request, env);
     if (path === "/stats" || path.startsWith("/stats/")) return figures(request, env, path);
     if (path.startsWith("/api")) return json({ error: "Not found" }, { status: 404 });

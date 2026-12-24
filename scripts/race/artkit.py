@@ -1,6 +1,8 @@
 """Shared Blender helpers: generated model in, engine-ready triangles and textures out.
 Model space here is Unreal's in metres (X forward, Y right, Z up) once `place` has run."""
-import bpy,struct,json,pathlib,numpy as np
+import struct,json,pathlib,numpy as np
+try: import bpy
+except ImportError: bpy=None   # plain Python can still write meshes
 ROOT=pathlib.Path(__file__).resolve().parents[2];OUT=ROOT/'world/race/art'
 FACE=np.dtype([('p','<f4',(3,3)),('uv','<f4',(3,2)),('c','u1',(3,4)),('slot','<i4')])
 def load(path):

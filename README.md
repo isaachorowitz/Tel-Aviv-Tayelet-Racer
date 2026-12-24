@@ -1,8 +1,8 @@
 # Tel Aviv Tayelet Racer
 
-A go-kart racing game on the real Tel Aviv seafront, from the Carlton Hotel to the end of Charles Clore Park. You throw falafel, slip on hummus and lose to a grandmother.
+A go-kart racing game on the real Tel Aviv seafront, from the Carlton Hotel to the end of Charles Clore Park. You throw falafel, slip on hummus and lose to a grandmother. Race the computer, or up to seven other people.
 
-**[Play it free in your browser](https://tayelet.ziplyne.agency)**
+**[Play it free in your browser](https://tayelet.ziplyne.agency)** · Made by Isaac Horowitz, [@iowitz on X](https://x.com/iowitz)
 
 [![Savta Shosh at the wheel of a teal go-kart on the Tel Aviv promenade](site/public/card.jpg)](https://tayelet.ziplyne.agency)
 
@@ -14,15 +14,16 @@ Built with Unreal Engine 5.9, Blender, Higgsfield and Claude Opus 5.6.
 
 ## What's here
 
+**Cloning this won't give you a playable game.** The 3D models, textures, maps and sound aren't included. They take up several gigabytes, and some come from Epic's templates, which can't be posted publicly. You can read and compile the code, and play the finished game at the link above.
+
 | Folder | What it holds |
 |---|---|
 | `unreal/Source` | The game in C++: kart physics, rivals, items, menus, sound, light |
 | `scripts/race` | Python and Blender scripts that build the course, landmarks, signs, props and materials |
 | `scripts/web`, `scripts/release` | The browser version and the Mac release |
 | `world/race` | Course lines, track pieces and placements |
-| `site` | The website and the live player counter, on Cloudflare |
-
-**Cloning this won't give you a playable game.** The 3D models, textures, maps and sound aren't included. They take up several gigabytes, and some come from Epic's templates, which can't be posted publicly. You can read and compile the code, and play the finished game at the link above.
+| `site` | The website, the live player counter and the rooms for racing other people, on Cloudflare |
+| `docs/multiplayer.md` | How a race with other people stays in step |
 
 ## Play
 
@@ -30,16 +31,23 @@ Play at https://tayelet.ziplyne.agency, in Chrome or Edge on a computer, or down
 
 | | Keyboard | Gamepad |
 |---|---|---|
-| Accelerate, brake and reverse | W, S or the up and down arrows | Right and left trigger |
-| Steer | A, D or the left and right arrows | Left stick or D-pad |
-| Handbrake | Space | B |
+| Accelerate, brake and reverse | W, S (Z, S on AZERTY) or the up and down arrows | Right and left trigger |
+| Steer | A, D (Q, D on AZERTY) or the left and right arrows | Left stick or D-pad |
+| Slide | Space | B |
 | Use item (Balagan mode) | E or Shift | X or LB |
 | Change camera | C | Press the right stick |
 | Back on track | R | Y |
 | Horn | H | Press the left stick |
+| Next radio station | N | D-pad up |
 | Pause | Esc or P | Menu |
 
-Three courses: **Boardwalk** (3.5 km on the promenade), **Street** (3.5 km on Herbert Samuel and HaYarkon), and **Sea to Street**, which changes between the two through the connecting ramps. **Simulation** is a plain kart race. **Balagan** adds items: hummus, falafel, a matkot ball, limonana, krembo and Savta's slipper. In Balagan, hold a slide and let go for a boost.
+Four courses: **Boardwalk** (3.5 km on the promenade), **Street** (3.5 km on Herbert Samuel and HaYarkon), **Sea to Street**, which changes between the two through the connecting ramps, and **Uman** (1.7 km at dusk, from the airport buses to the dancing past the narrow bridge).
+
+**Simulation** is a plain kart race. **Balagan** adds items from the coolers on the road: hummus, falafel, a matkot ball, limonana, krembo, Savta's slipper, schug, chickpeas, a watermelon, a parking ticket and a scooter. In Balagan, hold a slide through a turn and let go for a boost: the longer the slide, the bigger the boost. Drive through all five words, Na, Nach, Nachma, Nachman and Me'uman, for eight seconds of full Na Nach.
+
+**Race Friends** makes a room for up to eight people. Send the link or read out the five digits. Computer rivals fill the empty karts, and drive for anybody who leaves or switches to another tab.
+
+**Cool and Quiet**, in the menu and on the pause screen, draws less often and in less detail, for a computer whose fans are loud.
 
 Finish cards are saved in `~/Pictures/Tayelet Racer/`.
 
@@ -64,9 +72,11 @@ scripts/release/upload.sh unreal/Release/dist/TayeletRacer-1.0.1.dmg TayeletRace
 cd site && npm test && npm run deploy                               # after pointing FILE in wrangler.jsonc at the new name
 ```
 
-Copy `release.env.example` to `release.env` first and fill in your Cloudflare account and signing name. `npm test` needs `npm run dev` running.
+Copy `release.env.example` to `release.env` first and fill in your Cloudflare account and signing name. `npm test` needs `npm run dev` running, and `AT_ONCE=1 npm test` takes the tests one by one on a busy computer.
 
-Every version gets a new file name, because the old one may be saved in caches. `site/` is a Cloudflare Worker: the page in `public/`, the counter in `src/counter.ts`, the browser version's files in `src/play.ts`. `npm run dev` runs it at port 8799. Setting `COUNT` to `off` in `wrangler.jsonc` and deploying stops every game from reporting.
+Setting `ROOMS` in `wrangler.jsonc` to anything but `on` and deploying closes racing with other people. Races already on the road go on for a few minutes, or stop at once with `npm run deploy -- --durable-objects-code-update-mode immediate`.
+
+Every version gets a new file name, because the old one may be saved in caches. `site/` is a Cloudflare Worker: the page in `public/`, the counter in `src/counter.ts`, the browser version's files in `src/play.ts`, the rooms in `src/rooms.ts` and `src/room.ts`. `npm run dev` runs it at port 8799. Setting `COUNT` to `off` in `wrangler.jsonc` and deploying stops every game from reporting.
 
 The game sends one small message a minute with a random player number, never a name or address. Test runs do not report. `-NoCount` keeps any run quiet, `-CountTo=http://127.0.0.1:8799/api/beat` sends to the local site, and `-RaceTier=0`, `1` or `2` fixes the picture setting, which the game otherwise picks by itself.
 
@@ -104,16 +114,26 @@ python3 $T/doctor.py "https://tayelet.ziplyne.agency/play/?nocount=1"           
 - `world/` holds the map data (OpenStreetMap, height survey) and every engine-ready mesh in `world/race/art`.
 - `world/race/source/` holds the generated models the converters read. `scripts/race/props_art.py` turns them into engine meshes at true size.
 - `world/race/moves.json` lists pieces moved off the lane or left out, and `world/race/landmarks/open.json` lists city blocks removed where the real place is open. `scripts/race/clear_check.py` stops if anything still stands in a lane.
-- `unreal/Source/TayeletRacer/Race/` is the game: `KartSim` (physics at 120 steps a second), `Course`, `RaceMode` (race, rivals, camera), `Balagan` (items), `RaceHud`, `RaceSound`, `RaceEnvironment` (light and look), `Traffic`.
+- `unreal/Source/TayeletRacer/Race/` is the game: `KartSim` (physics at 120 steps a second), `Course`, `RaceMode` (race, rivals, camera), `Balagan` (items), `Hands` (keys and sticks to steering), `Net` (races with other people), `Lobby` (their screens), `NaNach`, `Uman`, `RaceHud`, `RaceSound`, `RaceEnvironment` (light and look), `Traffic`.
 
 ## Test
 
 ```bash
 scripts/race/drive.sh <folder> boardwalk street mixed        # a full computer-driven race on each course, no picture
 scripts/ue.sh play -RaceTour -RaceAuto=boardwalk -RaceOut=<folder>    # a picture of every screen, race to restart
+scripts/ue.sh play -RaceFakeRoom=8 -RaceFakeTour -RaceOut=<folder>    # a picture of every room screen, with a room that answers by itself
 scripts/ue.sh play -RaceViews=street -RaceViewFile=<cameras.csv> -RaceOut=<folder>    # fixed cameras
 scripts/ue.sh play -RaceWatch -RaceKeys=<list.txt> -RaceOut=<folder>    # plays keys or pad controls from a list, and logs the kart
 scripts/race/compare.py pair <folder> <out>                  # those views beside the reference photographs
+```
+
+Racing other people, against the local site (`cd site && npm run dev`):
+
+```bash
+cd site && node test/ghosts.mjs http://localhost:8799 <code or quick> <1 to 8>    # pretend players for a room
+scripts/ue.sh play -RoomTo=http://127.0.0.1:8799 -RaceRoom=create -RaceWait=2 -RaceAuto=boardwalk -RaceOut=<folder>    # makes a room and drives itself; -RaceRoom=<code> joins one
+python3 scripts/net_compare.py a/log.txt b/log.txt                                # how far apart two games of one race saw the same karts
+scripts/race/feel/run.sh                                                          # drives the kart without Unreal and scores the handling
 ```
 
 Each race ends with a `RACE_RESULT` line: finishing time, resets, falls, frame times, GPU time and render scale.

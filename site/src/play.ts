@@ -9,9 +9,12 @@ export async function play(request: Request, env: Env) {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
   const url = new URL(request.url);
   if (!env.PLAY) return Response.redirect(new URL("/", url).href, 302);
-  // Safari can freeze on a game this size (Epic's open issue), so it goes to the front page, which offers the Mac game and the link for Chrome.
+  // Safari can freeze on a game this size (Epic's open issue), so it goes to the front page, which offers the Mac game and the link for Chrome. Somebody invited to a race goes to the invitation instead.
   const who = request.headers.get("User-Agent") ?? "";
-  if (/^\/play\/?$/.test(url.pathname) && /Safari\//.test(who) && !/Chrome|Chromium|Edg|OPR|Android/.test(who)) return Response.redirect(new URL("/", url).href, 302);
+  if (/^\/play\/?$/.test(url.pathname) && /Safari\//.test(who) && !/Chrome|Chromium|Edg|OPR|Android/.test(who)) {
+    const room = url.searchParams.get("room") ?? "";
+    return Response.redirect(new URL(/^[1-9]\d{4}$/.test(room) ? `/r/${room}` : "/", url).href, 302);
+  }
   // Files are found beside the page, so it must be opened as a folder.
   if (url.pathname === "/play") return Response.redirect(new URL(`/play/${url.search}`, url).href, 308);
   let name: string;

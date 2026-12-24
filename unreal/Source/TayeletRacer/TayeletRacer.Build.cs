@@ -8,7 +8,7 @@ public class TayeletRacer : ModuleRules
         PublicIncludePaths.AddRange(new string[] { ModuleDirectory + "/Kit", ModuleDirectory + "/Race" });
         PublicDependencyModuleNames.AddRange(new string[] {
             "Core", "CoreUObject", "Engine", "InputCore", "PhysicsCore", "Chaos", "ApplicationCore",
-            "Json", "JsonUtilities", "Slate", "SlateCore", "RenderCore", "RHI", "ImageCore", "ImageWrapper", "Projects", "AudioMixer", "HTTP"
+            "Json", "JsonUtilities", "Slate", "SlateCore", "RenderCore", "RHI", "ImageCore", "ImageWrapper", "Projects", "AudioMixer", "HTTP", "WebSockets"
         });
         if (target.bBuildEditor) {
             PrivateDependencyModuleNames.AddRange(new string[] {

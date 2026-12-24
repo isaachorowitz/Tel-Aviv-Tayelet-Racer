@@ -17,7 +17,8 @@ public:
     virtual void Tick(float Dt) override;
 private:
     struct FCar { int32 Kind, Slot; float At; };
+    void Fill();
     FTransform Spot(float At) const;
     UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Kinds;
-    TArray<TArray<FTransform>> Moves, Was; TArray<FCar> Cars; TArray<FVector> Path; TArray<float> Along; float Clock = 0;
+    TArray<TArray<FTransform>> Moves, Was; TArray<FCar> Cars; TArray<FVector> Path; TArray<float> Along; float Clock = 0; bool bWaiting = false;
 };

@@ -30,9 +30,10 @@ namespace Race
         float Lock = .47f;                     // steering lock in radians
         float Grip = 1.f;
         float Assist = .55f;                   // 0 raw, 1 very forgiving
+        bool bArcade = false;
     };
 
-    struct FKartInput { float Steer = 0, Throttle = 0, Brake = 0; bool Hand = false; };
+    struct FKartInput { float Steer = 0, Throttle = 0, Brake = 0; bool Hand = false; float Road = 0; };   // Road: radians from the way the kart travels to the way the road goes, right is positive
 
     struct FContact
     {
@@ -53,12 +54,17 @@ namespace Race
 
     struct FKartSim
     {
+        static constexpr float SlideHit = 1.5f; // m/s of impact
         FKartTune T;
         FPose Pose, Last;
         FVector V = FVector::ZeroVector, W = FVector::ZeroVector;   // world velocities
         FWheel Wheel[4];                                             // FL FR RL RR
         float SteerAngle = 0, Boost = 0, SpinOut = 0, SpinLeft = 0, Rpm = 0, Accel = 0;
         FVector G = FVector::ZeroVector;                             // smoothed body acceleration, in g
+        float SlideDir = 0, SlideSteer = 0, Grace = 0;
+        FVector LastTravel = FVector::ZeroVector;
+        bool bReleased = false;
+        void CancelSlide(float Hit = 0);
         FVector Mount(int32 I) const;
         void Place(const FVector& Ground, float Yaw);
         void Step(float Dt, const FKartInput& In, const FContact (&Contact)[4]);
@@ -67,6 +73,11 @@ namespace Race
         float SlipAngle() const;
         bool Airborne() const { return !Wheel[0].bGround && !Wheel[1].bGround && !Wheel[2].bGround && !Wheel[3].bGround; }
     private:
+        float AirTime = 0, ContactTime = 0, RubTime = 0, PushSide = 0;
+        float Recovery = 0, Counter = 0;
+        float Reenter = 0, Settle = 0;
+        FVector RoadDir = FVector::ZeroVector;
+        void Arcade(float Dt, const FKartInput& In, int32 Grounded, FVector& Force, FVector& Torque);
         float RearSpin = 0;
         double Clock = 0;
     };
