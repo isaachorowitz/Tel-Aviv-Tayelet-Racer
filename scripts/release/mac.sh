@@ -19,6 +19,10 @@ put CFBundleShortVersionString string "$version"; put CFBundleVersion string "$v
 put LSMinimumSystemVersion string "15.0"
 put NSAppTransportSecurity json '{"NSAllowsLocalNetworking":true}'
 
+# Unreal does not pack its list of trusted certificates, and without it the race rooms' secure sockets never open.
+certs="$app/Contents/UE/TayeletRacer/Content/Certificates"; mkdir -p "$certs"
+cp "${UE_ROOT:-/Users/Shared/Epic Games/UE_5.9}/Engine/Content/Certificates/ThirdParty/cacert.pem" "$certs/"
+
 find "$app/Contents/UE" -type f \( -name '*.dylib' -o -perm +111 \) -print0 | while IFS= read -r -d '' f; do
     if file -b "$f" | grep -q Mach-O; then codesign --force --timestamp --options runtime --sign "$identity" "$f"; fi
 done

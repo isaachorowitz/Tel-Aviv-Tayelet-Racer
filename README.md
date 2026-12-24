@@ -87,9 +87,9 @@ Live at https://tayelet.ziplyne.agency/play/, for Chrome and Edge on a computer.
 ```bash
 scripts/web/build.sh all                                                 # copy, lighten, build and pack
 CONFIG=Development scripts/web/build.sh cook                             # a build that accepts test switches in the address
-LIGHT=meshes NAMES='C_ D_' scripts/web/build.sh light                    # redo some models from the originals
-FRESH=1 scripts/web/build.sh all                                         # after the map or models changed
-scripts/release/upload.sh ~/Library/Caches/tayelet-racer/web/out/Wasm web/1.0.1    # a new folder for every release
+NAMES='C_ D_' scripts/web/build.sh copy light                            # redo some models from the originals
+FRESH=1 scripts/web/build.sh all                                         # after a change to lighten.py; new content is found by itself
+scripts/release/upload.sh ~/Library/Caches/tayelet-racer/web/out/Wasm web/1.1.0    # a new folder for every release
 cd site && npm test && npm run deploy                               # after pointing PLAY in wrangler.jsonc at that folder
 ```
 
