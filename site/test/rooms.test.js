@@ -74,8 +74,8 @@ describe("rooms", { concurrency: Number(process.env.AT_ONCE) || true }, () => {
     assert.equal((await fetch(`${site}/api/rooms/1234/ws?v=1`)).status, 404); assert.equal((await fetch(`${site}/api/rooms/${code}/ws?v=1&id=${newId()}`)).status, 426);
     // Another website is turned away before anything opens. The game's page and a native game are not.
     const from = (Origin) => ({ headers: { ...at.headers, Origin } });
-    for (const bad of ["https://example.com", "null", "https://tayelet.ziplyne.agency.example.com"]) assert.equal((await at.join(code, from(bad))).closed, 1006, bad);
-    for (const good of ["https://tayelet.ziplyne.agency", "http://localhost:8811"]) assert.equal((await at.join(code, from(good))).closed, 0, good);
+    for (const bad of ["https://example.com", "null", "https://tayelet.ziplyne.agency.example.com", "http://tayelet.ziplyne.agency.example.com"]) assert.equal((await at.join(code, from(bad))).closed, 1006, bad);
+    for (const good of ["https://tayelet.ziplyne.agency", "http://tayelet.ziplyne.agency", "http://localhost:8811"]) assert.equal((await at.join(code, from(good))).closed, 0, good);
     at.end();
   });
 

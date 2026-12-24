@@ -1,6 +1,6 @@
 import { Near, Refused, Version, type Quicker } from "./room";
 
-const Id = /^[0-9a-f]{32}$/, Home = "https://tayelet.ziplyne.agency";
+const Id = /^[0-9a-f]{32}$/, Home = /^https?:\/\/tayelet\.ziplyne\.agency$/;
 const local = (env: Env) => (env as { LOCAL?: string }).LOCAL === "yes";
 export const lobby = (env: Env) => env.LOBBY.getByName("all", Near);
 
@@ -9,10 +9,10 @@ function address(r: Request, env: Env) {
   const a = (local(env) && r.headers.get("X-Test-Address")) || r.headers.get("CF-Connecting-IP") || "local";
   return a.includes(":") ? a.split("::")[0]!.split(":").slice(0, 4).join(":") : a;
 }
-/** Only our own page may ask. Another website cannot leave the Origin header out, and the Mac game has none to send. */
+/** Only our own page may ask. Another website cannot leave the Origin header out. The Mac game leaves it out of requests, and its sockets always name this site with http. */
 function ours(r: Request, env: Env) {
   const from = r.headers.get("Origin");
-  return !from || from === Home || (local(env) && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(from));
+  return !from || Home.test(from) || (local(env) && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(from));
 }
 
 const Status = { [Refused.old]: 426, [Refused.full]: 409, [Refused.none]: 404, [Refused.off]: 503, [Refused.limit]: 429 } as Record<number, number>;
