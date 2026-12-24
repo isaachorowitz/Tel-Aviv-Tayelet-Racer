@@ -5,6 +5,7 @@ public class TayeletRacer : ModuleRules
     public TayeletRacer(ReadOnlyTargetRules target) : base(target)
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+        bUseUnity = false;   // every file by itself: several use the same short names
         PublicIncludePaths.AddRange(new string[] { ModuleDirectory + "/Kit", ModuleDirectory + "/Race" });
         PublicDependencyModuleNames.AddRange(new string[] {
             "Core", "CoreUObject", "Engine", "InputCore", "PhysicsCore", "Chaos", "ApplicationCore",

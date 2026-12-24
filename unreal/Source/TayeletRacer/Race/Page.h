@@ -18,6 +18,8 @@ namespace Race::Page
     void NewRoom(const FString& Url, TFunction<void(int32)> Then);
     /** True on a French keyboard, where the keys in the places of W, A, S and D say Z, Q, S and D. */
     bool Azerty();
+    /** What this player's keyboard types with the key in the place of this letter on an American one. */
+    TCHAR Key(TCHAR Letter);
     /** Once a frame. */
     void Step();
     /** Offers the link: copies it, on every platform. */

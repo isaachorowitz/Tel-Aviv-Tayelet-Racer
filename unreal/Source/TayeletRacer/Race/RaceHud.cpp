@@ -26,7 +26,7 @@ const FSlateBrush* SRaceHud::Pic(const FString& Name) const
     TSharedPtr<FSlateBrush> B; if (UTexture2D* T = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir() / TEXT("Survey/UI") / (Name + TEXT(".png")))) { T->AddToRoot(); B = MakeShared<FSlateImageBrush>(T, FVector2f(T->GetSizeX(), T->GetSizeY())); }
     Pics.Add(Name, B); return B.Get();
 }
-void SRaceHud::Construct(const FArguments& A) { Mode = A._Mode; SetCanTick(true); SetVisibility(EVisibility::Visible); }
+void SRaceHud::Construct(const FArguments& A) { Mode = A._Mode; bHints = !FPaths::FileExists(FPaths::ProjectSavedDir() / TEXT("nohints.txt")); SetCanTick(true); SetVisibility(EVisibility::Visible); }
 int32 SRaceHud::Screen() const
 {
     if (!Mode) return Racing; const EOnline L = Link(); const bool bMenu = Mode->Phase == EPhase::Menu;
@@ -34,7 +34,7 @@ int32 SRaceHud::Screen() const
     // Over the line with the pause card still up: the results come first.
     return bMenu ? (bFriends ? Friends : MainMenu) : Mode->Paused() && Mode->Phase != EPhase::Done ? Paused : Mode->Phase == EPhase::Done && Mode->PhaseTime > 2.4f ? (bCard ? Picture : Table) : Racing;
 }
-int32 SRaceHud::Rows() const { const int32 S = Screen(); return S == Paused ? 6 : S == Table ? 3 : 1; }
+int32 SRaceHud::Rows() const { const int32 S = Screen(); return S == Paused ? 7 : S == Table ? 3 : 1; }
 bool SRaceHud::Dusk() const { return Mode->Courses.IsValidIndex(Mode->Setup.Course) && Mode->Courses[Mode->Setup.Course].Id == TEXT("uman"); }
 void SRaceHud::NoLight(FPage& P, float X, float Y, float W, float H, float Px) const { P.Text(TEXT("Light"), X, Y, 24, Fade(Sand, .4f), false); P.Box(X + 150, Y - H / 2, W, H, Fade(Deep, .4f), H / 2); ++P.L; P.Text(TEXT("Always Dusk"), X + 150 + W / 2, Y, Px, Fade(Sand, .5f), true, .5f); --P.L; }
 FString SRaceHud::CourseTitle(int32 I) const { return I < UE_ARRAY_COUNT(CourseName) ? FString(CourseName[I]) : Mode->Courses.IsValidIndex(I) ? Mode->Courses[I].Title : FString(); }
@@ -48,7 +48,7 @@ void SRaceHud::Turn(int32 By)
         if (Row == 0) S.Course = (S.Course + By + Mode->Courses.Num()) % Mode->Courses.Num(); else if (Row == 1) S.bBalagan = !S.bBalagan; else if (Row == 2) S.Racer = (S.Racer + By + N) % N; else if (Row == 3) { if (Dusk()) return; S.bSunset = !S.bSunset; } else if (Row == 4) S.Level = (S.Level + By + 3) % 3; else { if (Row == 9) Mode->SetCool(!Mode->Cool()); return; }
         if (Row == 0 || Row == 2 || Row == 3) Refresh();
     }
-    if (K == 2) { if (Row == 2) Mode->Audio->MusicLevel = FMath::Clamp(Mode->Audio->MusicLevel + By * .1f, 0.f, 1.f); if (Row == 3) Mode->Audio->SoundLevel = FMath::Clamp(Mode->Audio->SoundLevel + By * .1f, 0.f, 1.f); if (Row == 5) Mode->SetCool(!Mode->Cool()); }
+    if (K == 2) { if (Row == 2) Mode->Audio->MusicLevel = FMath::Clamp(Mode->Audio->MusicLevel + By * .1f, 0.f, 1.f); if (Row == 3) Mode->Audio->SoundLevel = FMath::Clamp(Mode->Audio->SoundLevel + By * .1f, 0.f, 1.f); if (Row == 5) Mode->SetCool(!Mode->Cool()); if (Row == 6) SetHints(!bHints); }
 }
 void SRaceHud::Act(int32 R, int32 C)
 {
@@ -62,7 +62,7 @@ void SRaceHud::Act(int32 R, int32 C)
     }
     else if (K == 2)
     {
-        if (R == 0) Mode->Pause(false); if (R == 1 && !Online()) { Mode->Pause(false); Mode->Restart(); } if (R == 4) { Home(); return; } if (R == 5) Mode->SetCool(!Mode->Cool());
+        if (R == 0) Mode->Pause(false); if (R == 1 && !Online()) { Mode->Pause(false); Mode->Restart(); } if (R == 4) { Home(); return; } if (R == 5) Mode->SetCool(!Mode->Cool()); if (R == 6) SetHints(!bHints);
         if (C >= 0) { if (R == 2) Mode->Audio->MusicLevel = C * .1f; if (R == 3) Mode->Audio->SoundLevel = C * .1f; }
     }
     else if (K == Table) { if (R == 0) { if (Online()) bAgain = !bAgain; else Mode->Restart(); } if (R == 1) { bCard = true; CardAt = 0; } if (R == 2) Home(); }
@@ -88,6 +88,7 @@ void SRaceHud::Tick(const FGeometry& Geo, const double Now, const float Dt)
     // The screen can be drawn twice in one frame, and a key press must count once.
     const bool bFresh = Read != GFrameCounter; Read = GFrameCounter;
     auto Hit = [PC, bFresh](std::initializer_list<FKey> K) { if (!bFresh) return false; for (const FKey& X : K) if (PC->WasInputKeyJustPressed(X)) return true; return false; };
+    if (bFresh) Watch(); TickHints(Dt);
     if (S == Picture)
     {
         CardAt += Dt;
@@ -165,7 +166,7 @@ void SRaceHud::Tick(const FGeometry& Geo, const double Now, const float Dt)
     else if (S >= Friends) { if (V || H) { if (H && S == Lobby && Row >= 4 && Row <= 8) Turn(H); else { Row = Beside(H, V); Mode->Audio->Flat(TEXT("Tick"), .5f); } } }
     else
     {
-    if (V && S == Paused) { static const int32 Down[] = {0, 1, 2, 3, 5, 4}; int32 At = 0; while (At < 5 && Down[At] != Row) ++At; do At = (At + V + 6) % 6; while (Down[At] == 1 && Online()); Row = Down[At]; Mode->Audio->Flat(TEXT("Tick"), .5f); } else if (V) { Row = (Row + V + Rows()) % Rows(); Mode->Audio->Flat(TEXT("Tick"), .5f); } if (H) { if (S == Table) { Row = (Row + H + 3) % 3; Mode->Audio->Flat(TEXT("Tick"), .5f); } else Turn(H); }
+    if (V && S == Paused) { static const int32 Down[] = {0, 1, 2, 3, 6, 5, 4}; int32 At = 0; while (At < 6 && Down[At] != Row) ++At; do At = (At + V + 7) % 7; while (Down[At] == 1 && Online()); Row = Down[At]; Mode->Audio->Flat(TEXT("Tick"), .5f); } else if (V) { Row = (Row + V + Rows()) % Rows(); Mode->Audio->Flat(TEXT("Tick"), .5f); } if (H) { if (S == Table) { Row = (Row + H + 3) % 3; Mode->Audio->Flat(TEXT("Tick"), .5f); } else Turn(H); }
     }
     if (Hit({EKeys::Enter, EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom})) Act(Row, -1);
 }
@@ -263,7 +264,7 @@ void SRaceHud::Race(FPage& P) const
         const float X = 72, Y = 876; const bool Roll = K->ItemRoll > 0; static TArray<int32> Have; if (!Have.Num()) for (int32 J = 0; J < int32(EItem::Count); ++J) if (Pic(ItemText(J).Icon)) Have.Add(J);
         const int32 I = K->Item < 0 ? -1 : Roll && Have.Num() ? Have[int32(Mode->GetWorld()->GetRealTimeSeconds() * 14) % Have.Num()] : K->Item;
         if (I >= 0) { P.Box(X, Y, 140, 140, Fade(Ink, .66f * Live), 34); P.Ring(X, Y, 140, 140, Roll ? Fade(Sand, .5f * Live) : Fade(Sun, Live), 34, 5); } ++P.L; if (I >= 0) P.Image(Pic(ItemText(I).Icon) ? Pic(ItemText(I).Icon) : Pic(TEXT("Item_Cooler")), X + 14, Y + 14, 112, 112, Fade(FLinearColor::White, Live));
-        if (I >= 0 && !Roll) { P.Fit(ItemText(I).Name, X + 162, Y + 46, 34, 570, Fade(Sand, Live), true, 0, 3); P.Fit(ItemText(I).What, X + 162, Y + 84, 22, 570, Fade(Sand, Live), false, 0, 2); P.Box(X + 98, Y + 100, 48, 48, Fade(Sun, Live), 14); ++P.L; P.Text(TEXT("E"), X + 122, Y + 124, 28, Fade(Ink, Live), true, .5f); }
+        if (I >= 0 && !Roll) { P.Fit(ItemText(I).Name, X + 162, Y + 46, 34, 570, Fade(Sand, Live), true, 0, 3); P.Fit(ItemText(I).What, X + 162, Y + 84, 22, 570, Fade(Sand, Live), false, 0, 2); const float U = Used[UseItem] ? 0.f : 7 * FMath::Abs(FMath::Sin(Since * 5)); P.Box(X + 98 - U, Y + 100 - U, 48 + U * 2, 48 + U * 2, Fade(Sun, Live), 14); ++P.L; P.Text(KeyFor('E'), X + 122, Y + 124, 28, Fade(Ink, Live), true, .5f); }
         // Chickpeas picked up so far.
         if (K->Beans > 0) { const float U = 1 + .4f * BeanPop * BeanPop, By = Y - 40; P.Box(X, By - 26, 116, 52, Fade(Ink, .78f * Live), 26); ++P.L; P.Image(Pic(TEXT("Chickpeas")), X + 34 - 22 * U, By - 22 * U, 44 * U, 44 * U, Fade(FLinearColor::White, Live)); P.Text(FString::FromInt(K->Beans), X + 82, By, 32 * U, Fade(BeanPop > 0 || K->Beans >= 10 ? Sun : Sand, Live), true, .5f); --P.L; }
         // The slide's three stages, each with its own color. The word is what letting go now would give.
@@ -273,33 +274,102 @@ void SRaceHud::Race(FPage& P) const
             for (int32 J = 0; J < 3; ++J) { const float U = J < Has ? 1.f : J == Has ? Part : 0.f; P.Box(832 + J * 86, 860, 84, 14, Fade(Sand, .16f), 7); if (U > .02f) P.Box(832 + J * 86, 860, FMath::Max(14.f, 84 * U), 14, Has == 3 ? Coral : Tones[J < Has ? Has : FMath::Min(3, Has + 1)], 7); }
         }
     }
+    Hints(P, Live);
     if (Mode->Phase == EPhase::Count && T < 3) { const int32 X = 3 - int32(T); const float U = FMath::Frac(T); P.Text(FString::FromInt(X), 960, 430, 300 * Pop(U * 5), Fade(X == 1 ? Coral : X == 2 ? Sun : Sand, FMath::Min(1.f, (1 - U) * 4)), true, .5f, 9); }
     if (Mode->Phase == EPhase::Race && T < 1.3f) P.Text(TEXT("\u05D9\u05D0\u05DC\u05DC\u05D4!"), 960, 430, 260 * Pop(T * 5), Fade(Lagoon, FMath::Min(1.f, (1.3f - T) * 3)), true, .5f, 9);
     if (K->Wrong > .7f && Mode->Phase == EPhase::Race) { P.Box(700, 330, 520, 110, Fade(Red, .94f), 55); ++P.L; P.Text(TEXT("Wrong Way"), 960, 385, 62, Sand, true, .5f); }
-    else if (K->Stuck > 1.6f && Mode->Phase == EPhase::Race) { P.Box(760, 340, 400, 84, Fade(Ink, .8f), 42); ++P.L; P.Text(TEXT("R  Back on Track"), 960, 382, 34, Sand, true, .5f); }
+    else if (K->Stuck > 1.6f && Mode->Phase == EPhase::Race) { P.Box(760, 340, 400, 84, Fade(Ink, .8f), 42); ++P.L; P.Text(KeyFor('R') + TEXT("  Back on Track"), 960, 382, 34, Sand, true, .5f); }
     if (Mode->CallLeft > 0 && !(Mode->Phase == EPhase::Race && T < 1.3f)) { const float A = FMath::Min(1.f, Mode->CallLeft * 4); FLinearColor Cc = Mode->CallColor; P.Text(Mode->CallBig, 960, 246, 118, Fade(Cc, A), true, .5f, 7); P.Text(Mode->CallSmall, 960, 332, 38, Fade(Sand, A), true, .5f, 4); }
     if (NoteLeft > 0) { const float A = FMath::Min(1.f, NoteLeft * 3), W = FMath::Min(560.f, FMath::Max(P.Wide(NoteBig, 28, true), P.Wide(NoteSmall, 21, false)) + 56), Y = 724; P.Box(72, Y, W, 82, Fade(Ink, .84f * A), 24); ++P.L; P.Fit(NoteBig, 100, Y + (NoteSmall.IsEmpty() ? 41 : 29), 28, W - 52, Fade(Sun, A)); P.Fit(NoteSmall, 100, Y + 58, 21, W - 52, Fade(Sand, A), false); --P.L; }
     if (Online() && !Why().IsEmpty()) Pill(P, 1848, 162, TEXT("Reconnecting"), Coral, Live); else if (Poor > 0) Pill(P, 1848, 162, TEXT("Slow Connection"), Sun, FMath::Min(1.f, Poor * 2) * Live);
     if (Mode->Phase == EPhase::Done) { const float U = FMath::Min(T * 3, 1.f); P.Text(K->Rank == 1 ? TEXT("\u05D0\u05DC\u05D5\u05E3!") : TEXT("\u05E1\u05D9\u05D5\u05DD!"), 960, 190, 190 * Pop(U), Sun, true, .5f, 9); }
 }
+FString SRaceHud::KeyFor(TCHAR Letter) const
+{
+    if (bPad) switch (Letter) { case 'E': return TEXT("X"); case 'R': return TEXT("Y"); case 'C': return TEXT("R3"); case 'H': return TEXT("L3"); case 'N': return TEXT("D-pad Up"); }
+    return FString::Chr(Page::Key(Letter));
+}
+void SRaceHud::Arrow(FPage& P, float X, float Y, float R, int32 Way, const FLinearColor& C) const
+{
+    // Way: 0 up, 1 right, 2 down, 3 left. The typeface has no arrows.
+    const FVector2f D[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}}, F = D[Way], N(-F.Y, F.X), At(X, Y), Tip = At + F * R; P.Line({At - F * R, Tip}, C, R * .42f); P.Line({Tip + (N - F) * R * .85f, Tip, Tip - (N + F) * R * .85f}, C, R * .42f);
+}
 void SRaceHud::Keys(FPage& P, float Cx, float Y) const
 {
-    static const TCHAR* Rows[][3] = {{TEXT("WASD"), TEXT("Triggers, Stick"), TEXT("Drive")}, {TEXT("Space"), TEXT("B"), TEXT("Handbrake")}, {TEXT("E"), TEXT("X"), TEXT("Use Item")}, {TEXT("C"), TEXT("R3"), TEXT("Camera")}, {TEXT("R"), TEXT("Y"), TEXT("Back on Track")}, {TEXT("H"), TEXT("L3"), TEXT("Horn")}, {TEXT("N"), TEXT("D-pad Up"), TEXT("Radio")}, {TEXT("Esc"), TEXT("Menu"), TEXT("Pause")}};
-    const int32 N = Mode->Setup.bBalagan ? 8 : 7; const float Step = 190; float X = Cx - Step * N / 2; P.Box(X - 16, Y - 62, Step * N + 32, 150, Fade(Ink, .72f), 30); ++P.L;   // no items in Simulation
-    for (const auto& R : Rows) { if (&R == &Rows[2] && N < 8) continue; P.Box(X + 11, Y - 40, Step - 22, 46, Sand, 12); ++P.L; P.Text(&R == &Rows[0] && Page::Azerty() ? TEXT("ZQSD") : R[0], X + Step / 2, Y - 17, 24, Ink, true, .5f); --P.L; P.Text(&R == &Rows[1] && Mode->Setup.bBalagan ? TEXT("Slide") : R[2], X + Step / 2, Y + 28, 23, Sand, true, .5f); P.Text(R[1], X + Step / 2, Y + 60, 19, Fade(Sand, .75f), false, .5f); X += Step; }
+    // Driving takes two places: the letters and the arrows, or the triggers and the stick. No items in Simulation.
+    const FString Four = FString::Chr(Page::Key('W')) + FString::Chr(Page::Key('A')) + FString::Chr(Page::Key('S')) + FString::Chr(Page::Key('D')); const bool bItems = Mode->Setup.bBalagan;
+    TArray<TPair<FString, FString>> All = {{bPad ? TEXT("B") : TEXT("Space"), bItems ? TEXT("Slide") : TEXT("Handbrake")}}; if (bItems) All.Add({KeyFor('E'), TEXT("Use Item")});
+    All.Append({{KeyFor('R'), TEXT("Back on Track")}, {KeyFor('C'), TEXT("Camera")}, {KeyFor('H'), TEXT("Horn")}, {KeyFor('N'), TEXT("Radio")}, {bPad ? TEXT("Menu") : TEXT("Esc"), TEXT("Pause")}});
+    const float Step = 190, W = Step * (All.Num() + 2); float X = Cx - W / 2; P.Box(X - 16, Y - 62, W + 32, 124, Fade(Ink, .72f), 30); ++P.L;
+    auto Cap = [&](const FString& T) { P.Box(X + 11, Y - 40, Step - 22, 46, Sand, 12); ++P.L; if (T.IsEmpty()) for (int32 I = 0; I < 4; ++I) { static const int32 Way[] = {3, 0, 2, 1}; Arrow(P, X + Step / 2 + (I - 1.5f) * 34, Y - 17, 10, Way[I], Ink); } else P.Text(T, X + Step / 2, Y - 17, 24, Ink, true, .5f); --P.L; };
+    P.Text(TEXT("Drive"), X + Step, Y + 32, 24, Sand, true, .5f); Cap(bPad ? FString(TEXT("Triggers")) : Four); X += Step; Cap(bPad ? FString(TEXT("Left Stick")) : FString()); X += Step;
+    for (const auto& R : All) { P.Text(R.Value, X + Step / 2, Y + 32, 24, Sand, true, .5f); Cap(R.Key); X += Step; }
+}
+void SRaceHud::SetHints(bool b)
+{
+    bHints = b; const FString File = FPaths::ProjectSavedDir() / TEXT("nohints.txt"); if (b) IFileManager::Get().Delete(*File); else FFileHelper::SaveStringToFile(TEXT("1"), *File);
+    if (b) for (float& U : Used) U = 0;
+}
+void SRaceHud::Watch()
+{
+    // Whatever was touched last is what the controls are shown for.
+    auto* PC = Mode->GetWorld()->GetFirstPlayerController(); if (!PC) return;
+    static const FKey Pad[] = {EKeys::Gamepad_FaceButton_Bottom, EKeys::Gamepad_FaceButton_Right, EKeys::Gamepad_FaceButton_Left, EKeys::Gamepad_FaceButton_Top, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_RightShoulder, EKeys::Gamepad_Special_Left, EKeys::Gamepad_Special_Right, EKeys::Gamepad_LeftThumbstick, EKeys::Gamepad_RightThumbstick, EKeys::Gamepad_DPad_Up, EKeys::Gamepad_DPad_Down, EKeys::Gamepad_DPad_Left, EKeys::Gamepad_DPad_Right};
+    static const FKey Board[] = {EKeys::Up, EKeys::Down, EKeys::Left, EKeys::Right, EKeys::SpaceBar, EKeys::Enter, EKeys::Escape, EKeys::LeftShift, EKeys::RightShift, EKeys::W, EKeys::A, EKeys::S, EKeys::D, EKeys::Z, EKeys::Q, EKeys::E, EKeys::R, EKeys::C, EKeys::H, EKeys::N, EKeys::P};
+    for (const FKey& K : Board) if (PC->WasInputKeyJustPressed(K)) { bPad = false; return; }
+    for (const FKey& K : Pad) if (PC->WasInputKeyJustPressed(K)) { bPad = true; return; }
+    for (const FKey& K : {EKeys::Gamepad_LeftX, EKeys::Gamepad_LeftY, EKeys::Gamepad_LeftTriggerAxis, EKeys::Gamepad_RightTriggerAxis}) if (FMath::Abs(PC->GetInputAnalogKeyState(K)) > .5f) { bPad = true; return; }
+}
+void SRaceHud::TickHints(float Dt)
+{
+    const AKart* K = Mode->Player(); if (!K || Mode->Phase == EPhase::Menu || Mode->Phase == EPhase::Grid) { for (int32 I = 0; I < HintCount; ++I) Used[I] = HintIn[I] = 0; HintAside = 0; bHeld = false; return; }
+    const bool bRace = Mode->Phase == EPhase::Race, bLost = bRace && (K->Stuck > 1.6f || K->Wrong > .7f), bHas = Mode->Setup.bBalagan && K->Item >= 0 && K->ItemRoll <= 0; if (Mode->Paused()) return;
+    if (bRace)
+    {
+        // Seconds of use, enough to know that it was meant.
+        if (K->Input.Throttle > .3f) Used[Go] += Dt / 2.5f; if (FMath::Abs(K->Input.Steer) > .3f) Used[Steer] += Dt / 1.5f; if (K->Input.Hand) Used[Slide] += Dt / .8f; if (bHeld && K->Item < 0) Used[UseItem] = 1; bHeld = bHas;
+        // Nobody has to practise going back to the track: that one stays as long as there is something else to learn.
+        if (Used[Go] >= 1 && Used[Steer] >= 1 && Used[Slide] >= 1) Used[Back] += Dt / 2;
+        if (bLost) { Used[Go] = Used[Steer] = 0; Used[Back] = 0; }
+    }
+    HintAside = FMath::FInterpConstantTo(HintAside, bHas ? 1.f : 0.f, Dt, 4.f);
+    const bool On[HintCount] = {Used[Go] < 1, bLost, Used[Steer] < 1, Used[Slide] < 1, bHas && Used[UseItem] < 1, Used[Back] < 1};
+    for (int32 I = 0; I < HintCount; ++I) HintIn[I] = FMath::FInterpConstantTo(HintIn[I], bHints && On[I] && Mode->Phase != EPhase::Done ? 1.f : 0.f, Dt, 3.f);
+}
+void SRaceHud::Hints(FPage& P, float Live) const
+{
+    // One dark strip above the Na Nach words, as wide as what is left to show. It moves aside for the name of an item.
+    struct FCap { FString T; int32 Way = -1; }; struct FItem { int32 I; TArray<FCap> Caps; const TCHAR* What; }; auto Of = [](TCHAR C) { return FCap{FString::Chr(Page::Key(C))}; };
+    TArray<FItem> All; const TCHAR* Skid = Mode->Setup.bBalagan ? TEXT("Slide") : TEXT("Handbrake");
+    if (bPad) All = {{Go, {{TEXT("RT")}}, TEXT("Go")}, {Reverse, {{TEXT("LT")}}, TEXT("Reverse")}, {Steer, {{TEXT("Left Stick")}}, TEXT("Steer")}, {Slide, {{TEXT("B")}}, Skid}, {UseItem, {{KeyFor('E')}}, TEXT("Use Item")}, {Back, {{KeyFor('R')}}, TEXT("Back on Track")}};
+    else All = {{Go, {{FString(), 0}, Of('W')}, TEXT("Go")}, {Reverse, {{FString(), 2}, Of('S')}, TEXT("Reverse")}, {Steer, {{FString(), 3}, {FString(), 1}, Of('A'), Of('D')}, TEXT("Steer")}, {Slide, {{TEXT("Space")}}, Skid}, {UseItem, {Of('E')}, TEXT("Use Item")}, {Back, {Of('R')}, TEXT("Back on Track")}};
+    constexpr float H = 40, Gap = 6, Y = 966; auto Broad = [&](const FCap& C) { return C.Way >= 0 ? H : FMath::Max(H, P.Wide(C.T, 23, true) + 24); };
+    float Sum = 0, Most = 0; TArray<float> Wide; for (const FItem& A : All) { float W = 12 + P.Wide(A.What, 25, true) + 34; for (const FCap& C : A.Caps) W += Broad(C) + Gap; Wide.Add(W); const float U = FMath::SmoothStep(0.f, 1.f, HintIn[A.I]); Sum += W * U; Most = FMath::Max(Most, HintIn[A.I]); }
+    if (Most <= .01f) return; const float Seen = Most * Live; float X = 960 - Sum / 2;
+    if (const AKart* K = Mode->Player(); K && K->Item >= 0 && HintAside > 0) { const auto& Tx = ItemText(K->Item); const float Clear = 234 + FMath::Min(570.f, FMath::Max(P.Wide(Tx.Name, 34, true), P.Wide(Tx.What, 22, false))) + 56; X = FMath::Lerp(X, FMath::Max(X, Clear), FMath::SmoothStep(0.f, 1.f, HintAside)); }
+    P.Box(X - 20, Y - 31, Sum + 40 - 34 + 14, 62, Fade(Ink, .80f * Seen), 31); ++P.L;
+    for (int32 J = 0; J < All.Num(); ++J)
+    {
+        // A hint on its way in or out is only seen while there is nearly room for it.
+        const FItem& A = All[J]; const float U = FMath::SmoothStep(0.f, 1.f, HintIn[A.I]), V = FMath::Clamp(U * 2.5f - 1.5f, 0.f, 1.f) * Live; float At = X; X += Wide[J] * U; if (V <= .01f) continue; const FLinearColor Tone = Fade(A.I == UseItem ? Sun : Sand, V);
+        for (const FCap& C : A.Caps) { const float W = Broad(C); P.Box(At, Y - H / 2, W, H, Tone, 11); ++P.L; if (C.Way >= 0) Arrow(P, At + W / 2, Y, 9, C.Way, Fade(Ink, V)); else P.Text(C.T, At + W / 2, Y, 23, Fade(Ink, V), true, .5f); --P.L; At += W + Gap; }
+        P.Text(A.What, At + 6, Y, 25, Tone, true);
+    }
+    --P.L;
 }
 void SRaceHud::PauseCard(FPage& P) const
 {
     // With other people the race goes on behind the card, so more of it shows through and there is no starting over.
     const bool bNet = Online(); { FPage Q = P; Q.O = FVector2f::ZeroVector; Q.Box(0, 0, P.Size.X / P.S, P.Size.Y / P.S, Fade(Ink, bNet ? .30f : .55f), 0); } ++P.L; const float Top = bNet ? 160 : 140;
     P.Box(700, Top, 520, bNet ? 602 : 642, Fade(Ink, .95f), 36); ++P.L; P.Text(bNet ? TEXT("Race Menu") : TEXT("Paused"), 960, Top + 64, 54, Sand, true, .5f); if (bNet) P.Text(TEXT("The race is still going"), 960, Top + 118, 26, Sun, false, .5f);
-    static const TCHAR* L[] = {TEXT("Resume"), TEXT("Restart"), TEXT("Music"), TEXT("Sound"), TEXT("Main Menu"), TEXT("Cool and Quiet")}; float Y = Top + (bNet ? 164 : 126);
-    for (int32 I : {0, 1, 2, 3, 5, 4})
+    static const TCHAR* L[] = {TEXT("Resume"), TEXT("Restart"), TEXT("Music"), TEXT("Sound"), TEXT("Main Menu"), TEXT("Cool and Quiet"), TEXT("Show Controls")}; float Y = Top + (bNet ? 158 : 118); constexpr float H = 62;
+    for (int32 I : {0, 1, 2, 3, 6, 5, 4})
     {
-        if (I == 1 && bNet) continue; const bool On = Row == I; P.Box(740, Y, 440, 66, On ? Sand : Deep, 33); ++P.L;
-        if (I == 2 || I == 3) { const float V = I == 2 ? Mode->Audio->MusicLevel : Mode->Audio->SoundLevel; P.Text(L[I], 772, Y + 33, 28, On ? Ink : Sand); for (int32 J = 1; J <= 10; ++J) { P.Box(890 + J * 24, Y + 20, 16, 26, V * 10 + .5f >= J ? Coral : Fade(On ? Ink : Sand, .22f), 5); Zone(P, 886 + J * 24, Y, 24, 66, I, J); } }
-        else if (I == 5) { P.Text(L[I], 772, Y + 23, 28, On ? Ink : Sand); P.Text(TEXT("Less heat, simpler picture"), 772, Y + 49, 20, Fade(On ? Ink : Sand, .8f), false); Toggle(P, 1078, Y + 12, 82, 42, Mode->Cool(), Fade(On ? Ink : Sand, .3f)); }
-        else P.Text(I == 4 && bNet ? TEXT("Leave Race") : L[I], 960, Y + 33, 30, On ? Ink : Sand, true, .5f); --P.L; if (I != 2 && I != 3) Zone(P, 740, Y, 440, 66, I, -1); Y += 82;
+        if (I == 1 && bNet) continue; const bool On = Row == I; P.Box(740, Y, 440, H, On ? Sand : Deep, H / 2); ++P.L;
+        if (I == 2 || I == 3) { const float V = I == 2 ? Mode->Audio->MusicLevel : Mode->Audio->SoundLevel; P.Text(L[I], 772, Y + H / 2, 28, On ? Ink : Sand); for (int32 J = 1; J <= 10; ++J) { P.Box(890 + J * 24, Y + H / 2 - 13, 16, 26, V * 10 + .5f >= J ? Coral : Fade(On ? Ink : Sand, .22f), 5); Zone(P, 886 + J * 24, Y, 24, H, I, J); } }
+        else if (I == 5) { P.Text(L[I], 772, Y + 21, 28, On ? Ink : Sand); P.Text(TEXT("Less heat, simpler picture"), 772, Y + 46, 20, Fade(On ? Ink : Sand, .8f), false); Toggle(P, 1078, Y + 10, 82, 42, Mode->Cool(), Fade(On ? Ink : Sand, .3f)); }
+        else if (I == 6) { P.Text(L[I], 772, Y + H / 2, 28, On ? Ink : Sand); Toggle(P, 1078, Y + 10, 82, 42, bHints, Fade(On ? Ink : Sand, .3f)); }
+        else P.Text(I == 4 && bNet ? TEXT("Leave Race") : L[I], 960, Y + H / 2, 30, On ? Ink : Sand, true, .5f); --P.L; if (I != 2 && I != 3) Zone(P, 740, Y, 440, H, I, -1); Y += H + 11;
     }
     Keys(P, 960, 860);
 }

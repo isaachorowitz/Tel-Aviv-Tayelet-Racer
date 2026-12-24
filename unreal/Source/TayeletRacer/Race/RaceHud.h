@@ -17,6 +17,8 @@ public:
     /** A line at the bottom left for three seconds, such as the name of a radio station. */
     /** Somebody came into the race that is on. */
     void Joined(const AKart& K);
+    /** What to press for this, on what the player is holding: the letter on their own keyboard, or the button on their pad. */
+    FString KeyFor(TCHAR Letter) const;
     void Note(const FString& Big, const FString& Small) { NoteBig = Big; NoteSmall = Small; NoteLeft = 3; }
     virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const override;
     virtual void Tick(const FGeometry& Geo, const double Now, const float Dt) override;
@@ -31,6 +33,10 @@ private:
     struct FHot { FSlateRect R; int32 Row, Choice; };
     struct FPage;
     void Menu(FPage& P) const; void Race(FPage& P) const; void PauseCard(FPage& P) const; void Results(FPage& P) const; void Card(FPage& P) const; void TallCard(FPage& P) const; void Logo(FPage& P, float X, float Y, float Px) const; void Mess(FPage& P) const; void Keys(FPage& P, float X, float Y) const;
+    /** The controls along the bottom while driving. Each one goes once the player has used it, and they come back for somebody who is stuck. */
+    enum EHint : int32 { Go, Reverse, Steer, Slide, UseItem, Back, HintCount };
+    void Hints(FPage& P, float Live) const; void TickHints(float Dt); void Watch(); void Arrow(FPage& P, float X, float Y, float R, int32 Way, const FLinearColor& C) const;
+    float Used[HintCount] = {}, HintIn[HintCount] = {}, HintAside = 0; bool bPad = false, bHints = true, bHeld = false; void SetHints(bool b);
     void Act(int32 Row, int32 Choice); void Turn(int32 By); int32 Rows() const; void Refresh();
     int32 Screen() const;
     const FSlateBrush* Pic(const FString& Name) const;

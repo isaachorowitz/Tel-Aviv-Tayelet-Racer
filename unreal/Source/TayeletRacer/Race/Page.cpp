@@ -69,13 +69,32 @@ namespace Race::Page
         bAsked = true; return bIs = MAIN_THREAD_EM_ASM_INT({
             if (globalThis.tayeletAzerty === undefined) {
                 globalThis.tayeletAzerty = 0;
-                if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then(function (m) { globalThis.tayeletAzerty = m.get("KeyW") === "z" ? 1 : 0; }).catch(function () {});
+                globalThis.tayeletKeys = new Map();
+                if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then(function (m) { globalThis.tayeletKeys = m; globalThis.tayeletAzerty = m.get("KeyW") === "z" ? 1 : 0; }).catch(function () {});
                 // The row of digits counts as digits on every keyboard, also where it types something else without Shift.
                 var old = Object.getOwnPropertyDescriptor(KeyboardEvent.prototype, "keyCode");
-                Object.defineProperty(KeyboardEvent.prototype, "keyCode", { configurable: true, enumerable: true, get: function () { var m = /^Digit([0-9])$/.exec(this.code); return m ? 48 + Number(m[1]) : old.get.call(this); } });
+                // The letters count by their place, so that the keys to drive with sit together on every keyboard, whatever language it is set to.
+                // Not with Ctrl or Command, where the letter itself is meant, and a key comes up as whatever it went down as.
+                var held = new Map();
+                var marks = new Map([["Semicolon", 186], ["Comma", 188], ["Period", 190], ["Slash", 191], ["BracketLeft", 219], ["BracketRight", 221], ["Quote", 222]]);
+                Object.defineProperty(KeyboardEvent.prototype, "keyCode", { configurable: true, enumerable: true, get: function () {
+                    var m = /^Digit([0-9])$/.exec(this.code); if (m) return 48 + Number(m[1]);
+                    var is = old.get.call(this); if (is === 229 || (this.type !== "keydown" && this.type !== "keyup")) return is;
+                    if (this.type === "keyup" && held.has(this.code)) return held.get(this.code);
+                    var k = /^Key([A-Z])$/.exec(this.code); var letter = is > 64 && is < 91;
+                    if (!this.ctrlKey && !this.metaKey) is = k ? k[1].charCodeAt(0) : letter && marks.has(this.code) ? marks.get(this.code) : is;
+                    if (this.type === "keydown") held.set(this.code, is); return is;
+                } });
             }
             return globalThis.tayeletAzerty;
         }) != 0;
+    }
+    TCHAR Key(TCHAR Letter)
+    {
+        // Asked again now and then, because the browser answers late. A key that types nothing the typeface has keeps its American letter.
+        static TMap<TCHAR, TPair<TCHAR, int32>> Known; auto& K = Known.FindOrAdd(Letter, {Letter, 0}); if (K.Value++ % 60) return K.Key; Azerty();
+        const int32 N = MAIN_THREAD_EM_ASM_INT({ var c = globalThis.tayeletKeys && globalThis.tayeletKeys.get("Key" + String.fromCharCode($0)); return c && c.length === 1 ? c.toUpperCase().charCodeAt(0) : 0; }, int32(Letter));
+        return K.Key = N > 0x20 && N < 0x7F ? TCHAR(N) : Letter;
     }
     void NewRoom(const FString& Url, TFunction<void(int32)> Then)
     {
@@ -123,6 +142,8 @@ namespace Race::Page
 #else
     bool Azerty() { return false; }
 #endif
+    // Outside the browser the letters count as letters, and Z and Q stand in for W and A.
+    TCHAR Key(TCHAR Letter) { return !Azerty() ? Letter : Letter == 'W' ? 'Z' : Letter == 'A' ? 'Q' : Letter; }
     void NewRoom(const FString& Url, TFunction<void(int32)> Then)
     {
         auto Q = FHttpModule::Get().CreateRequest(); Q->SetURL(Url); Q->SetVerb(TEXT("POST")); Q->SetHeader(TEXT("Content-Type"), TEXT("application/json")); Q->SetTimeout(10); Q->SetContentAsString(TEXT("{\"v\":1}"));

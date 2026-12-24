@@ -14,6 +14,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "RaceHud.h"
 #include "RaceMode.h"
 #include "RaceSound.h"
 #include "Rendering/DrawElements.h"
@@ -81,7 +82,7 @@ public:
             const float B = FMath::Fmod(Beat, 16.f), T = FMath::Clamp(B * 2, 0.f, 1.f) * FMath::Clamp((16 - B) * 2, 0.f, 1.f) * (Full > 0 ? FMath::Clamp(Full / .3f, 0.f, 1.f) : 1.f); const FLinearColor C = FMath::Lerp(FLinearColor(1, .88f, .67f, T), FLinearColor(1, 1, 1, T), Kick);
             if (Full > 0) Text(Line, Mid, Z.Y * .175f + (30 + 1020 * .0732f) * S, 40, C, .5f); else Text(Line, 96 * S, Z.Y * .56f + 84 * S, 28, C, 0);
         }
-        if (A->Label > 0) { const float T = FMath::Clamp((7 - A->Label) * 5, 0.f, 1.f) * FMath::Clamp(A->Label * 3, 0.f, 1.f), X = (96 - 40 * (1 - T)) * S, Y = Z.Y * .56f; const FStation& D = Dials[A->Dial]; Text(D.Name, X, Y, 40, FLinearColor(1, .58f, .05f, T), 0); Text(A->bHint ? FString(TEXT("N changes the station")) : FString(D.Song), X, Y + 42 * S, 26, FLinearColor(1, .88f, .67f, T), 0, false); }
+        if (A->Label > 0) { const float T = FMath::Clamp((7 - A->Label) * 5, 0.f, 1.f) * FMath::Clamp(A->Label * 3, 0.f, 1.f), X = (96 - 40 * (1 - T)) * S, Y = Z.Y * .56f; const FStation& D = Dials[A->Dial]; Text(D.Name, X, Y, 40, FLinearColor(1, .58f, .05f, T), 0); Text(A->bHint ? (A->Mode && A->Mode->Hud ? A->Mode->Hud->KeyFor('N') : FString(TEXT("N"))) + TEXT(" changes the station") : FString(D.Song), X, Y + 42 * S, 26, FLinearColor(1, .88f, .67f, T), 0, false); }
         if (A->Said > 0 && A->Mode->CallLeft <= 0) { const float T = FMath::Clamp((A->SaidFor - A->Said) * 5, 0.f, 1.f) * FMath::Clamp(A->Said * 2.5f, 0.f, 1.f), Y = 208 * S; if (!A->Small.IsEmpty()) Text(A->Small, Mid, Y - 42 * S, 25, FLinearColor(1, .58f, .05f, T), .5f, false); FString One = A->Big, Two; if (One.Len() > 52) { int32 Cut = One.Len() / 2; while (Cut < One.Len() - 1 && One[Cut] != ' ') ++Cut; Two = One.Mid(Cut + 1); One = One.Left(Cut); }
             // On the same dark plate as the names of places, so that the words read over any scenery.
             { const FSlateFontInfo F = Font(36, true); auto& M = *FSlateApplication::Get().GetRenderer()->GetFontMeasureService(); static const FSlateRoundedBoxBrush Under(FLinearColor::White, 24.f); const float Top = Y - (A->Small.IsEmpty() ? 32 : 66) * S, End = Y + (Two.IsEmpty() ? 32 : 76) * S; const FVector2f Q(FMath::Max(float(M.Measure(One, F).X), float(M.Measure(Two, F).X)) + 72 * S, End - Top); FSlateDrawElement::MakeBox(Out, L + 2, Geo.ToPaintGeometry(Q, FSlateLayoutTransform(FVector2f(Mid - Q.X * .5f, Top))), &Under, ESlateDrawEffect::None, FLinearColor(.0015f, .018f, .030f, .80f * T)); }

@@ -41,6 +41,8 @@ Play at https://tayelet.ziplyne.agency, in Chrome or Edge on a computer, or down
 | Next radio station | N | D-pad up |
 | Pause | Esc or P | Menu |
 
+The controls you need show along the bottom of the screen as you race, with the letters of your own keyboard or the buttons of your gamepad. Each one goes away once you've used it. **Show Controls** on the pause screen turns them off.
+
 Four courses: **Boardwalk** (3.5 km on the promenade), **Street** (3.5 km on Herbert Samuel and HaYarkon), **Sea to Street**, which changes between the two through the connecting ramps, and **Uman** (1.7 km at dusk, from the airport buses to the dancing past the narrow bridge).
 
 **Simulation** is a plain kart race. **Balagan** adds items from the coolers on the road: hummus, falafel, a matkot ball, limonana, krembo, Savta's slipper, schug, chickpeas, a watermelon, a parking ticket and a scooter. In Balagan, hold a slide through a turn and let go for a boost: the longer the slide, the bigger the boost. Drive through all five words, Na, Nach, Nachma, Nachman and Me'uman, for eight seconds of full Na Nach.
@@ -91,7 +93,7 @@ scripts/web/build.sh all                                                 # copy,
 CONFIG=Development scripts/web/build.sh cook                             # a build that accepts test switches in the address
 NAMES='C_ D_' scripts/web/build.sh copy light                            # redo some models from the originals
 FRESH=1 scripts/web/build.sh all                                         # after a change to lighten.py; new content is found by itself
-scripts/release/upload.sh ~/Library/Caches/tayelet-racer/web/out/Wasm web/1.2.1    # a new folder for every release
+scripts/release/upload.sh ~/Library/Caches/tayelet-racer/web/out/Wasm web/1.3.0    # a new folder for every release
 cd site && npm test && npm run deploy                               # after pointing PLAY in wrangler.jsonc at that folder
 ```
 
