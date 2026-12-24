@@ -19,14 +19,15 @@ export const Limits = {
   /** A lost connection keeps its seat this long. */ keep: 20 * Second,
   /** From the start message to the start signal, and how long before the signal karts are first passed on. */ lead: 7_200, early: 5 * Second,
   /** Silence in a race after which the host drives for somebody. */ quiet: 2_500, /** The same when nobody at all is heard. */ silent: 10 * Second,
-  /** After the first person finishes. */ rest: Minute, gather: 15 * Second,
+  /** After the first person finishes. */ rest: Minute, gather: 10 * Second,
+  /** How long after the start signal of a public race a newcomer may still take over a computer rival. */ enter: 75 * Second,
 };
 /** Shorter waits, for the tests on this machine. */
-export type Quicker = Partial<Record<"race" | "life" | "idle" | "empty" | "keep" | "lead" | "rest", number>>;
+export type Quicker = Partial<Record<"race" | "life" | "idle" | "empty" | "keep" | "lead" | "rest" | "enter", number>>;
 
-type Setup = { course: number; balagan: boolean; sunset: boolean; level: number; field: number };
-/** `since` is the order of arrival. `gone` is when the connection was lost, 0 while it is there. */
-type Seat = { id: string; seat: number; racer: number; name: string; ready: boolean; since: number; gone: number; away: boolean };
+export type Setup = { course: number; balagan: boolean; sunset: boolean; level: number; field: number };
+/** `since` is the order of arrival. `gone` is when the connection was lost, 0 while it is there. `enters` is a game that can go into a race that is on, and understands when others do. */
+type Seat = { id: string; seat: number; racer: number; name: string; ready: boolean; since: number; gone: number; away: boolean; enters?: boolean };
 type Slot = { seat: number; racer: number; name: string };
 type Result = { k: number; ms: number; hits: number };
 /** All that a room has to remember. It is saved whenever it changes, so a room put to sleep or moved to another machine goes on where it was. */
@@ -42,7 +43,8 @@ const whole = (v: unknown, from: number, to: number, or: number) => (typeof v ==
 const clean = (v: unknown) => (typeof v === "string" ? [...v.replace(/\p{C}/gu, "").trim()].slice(0, 12).join("") : "");
 const here = (p: Seat) => !p.gone && !p.away;
 const dice = (n: number) => Math.floor(Math.random() * n);
-const surprise = (): Setup => ({ course: dice(QuickCourses), balagan: true, sunset: false, level: 1, field: 8 });
+/** A public race: a surprise, except for what the player who opened the room had chosen. A course that not every game has yet is not taken from them. */
+const surprise = (like: Partial<Setup> = {}): Setup => ({ course: whole(like.course, 0, QuickCourses - 1, dice(QuickCourses)), balagan: like.balagan ?? true, sunset: like.sunset ?? false, level: whole(like.level, 0, 2, 1), field: 8 });
 
 /** One object for each room. It passes messages on, keeps the clock and the seats, and knows nothing about karts beyond whose they are. */
 export class Room extends DurableObject<Env> {
@@ -77,10 +79,10 @@ export class Room extends DurableObject<Env> {
   }
 
   /** Called by the lobby, once, before anyone hears the number. */
-  open(code: string, quick: boolean, quicker?: Quicker) {
+  open(code: string, quick: boolean, quicker?: Quicker, like?: Partial<Setup>) {
     const t = Date.now();
     this.s = {
-      code, quick, quicker, opened: t, touched: t, empty: t, arrivals: 0, news: 0, state: "lobby", setup: quick ? surprise() : { course: 0, balagan: true, sunset: false, level: 1, field: 8 },
+      code, quick, quicker, opened: t, touched: t, empty: t, arrivals: 0, news: 0, state: "lobby", setup: quick ? surprise(like) : { course: 0, balagan: true, sunset: false, level: 1, field: 8 },
       startsAt: 0, host: -1, seats: [], race: 0, at: 0, seed: 0, grid: [], done: [], first: 0, alone: 0,
     };
     this.told = "";
@@ -98,7 +100,7 @@ export class Room extends DurableObject<Env> {
     if (!p) {
       const seat = this.free();
       if (seat < 0) return no(Refused.full);
-      p = { id, seat, racer: 0, name: "", ready: false, since: ++s.arrivals, gone: 0, away: false };
+      p = { id, seat, racer: 0, name: "", ready: false, since: ++s.arrivals, gone: 0, away: false, enters: q.get("enter") === "1" };
       s.seats.push(p);
     }
     if (!back || s.state === "lobby") { p.racer = whole(Number(q.get("racer") ?? 0), 0, Racers - 1, p.racer); if (!s.quick) p.name = clean(q.get("name")); }
@@ -112,8 +114,11 @@ export class Room extends DurableObject<Env> {
     const racing = s.state === "race" && s.grid.some((g) => g.seat === p.seat);
     p.gone = 0; p.away = racing;
     if (racing) this.say(ours, this.startMessage());
+    const entered = !back && p.enters && this.enter(p, ours);
     s.touched = t;
     this.turn();
+    // A newcomer has to know its own seat, from the room message, before it can find itself on the grid.
+    if (entered) this.say(ours, this.startMessage());
     return new Response(null, { status: 101, webSocket: theirs });
   }
 
@@ -194,6 +199,24 @@ export class Room extends DurableObject<Env> {
     const s = this.s!;
     for (let i = 0; i < Limits.seats; ++i) if (!s.seats.some((p) => p.seat === i) && !(s.state === "race" && s.grid.some((g) => g.seat === i))) return i;
     return -1;
+  }
+
+  /** The karts of a public race that a newcomer may take over: rivals, and those whose driver has left for good. None once somebody is home, or while a game is there that would not understand it. */
+  private spare() {
+    const s = this.s!;
+    if (!s.quick || s.state !== "race" || s.first || Date.now() >= s.at + this.wait("enter") || !s.seats.every((p) => p.enters)) return [];
+    return s.grid.flatMap((g, k) => (s.seats.some((p) => p.seat === g.seat) || s.done.some((d) => d.k === k) ? [] : [k]));
+  }
+  /** Puts a newcomer into the race that is on. The host goes on driving the kart until their game says "back", exactly as for somebody who lost the connection. */
+  private enter(p: Seat, but: WebSocket) {
+    const s = this.s!, open = this.spare();
+    if (!open.length) return false;
+    // Best is the rival with the face they picked: then nobody sees a driver change. A kart in the middle of the grid gives them somebody to pass and somebody to hold off.
+    const middle = (k: number) => Math.abs(k - s.grid.length / 2), k = open.find((x) => s.grid[x]!.racer === p.racer) ?? open.sort((a, b) => middle(a) - middle(b))[0]!;
+    s.grid[k] = { seat: p.seat, racer: p.racer, name: p.name };
+    p.away = true;
+    this.tell(JSON.stringify({ t: "grid", race: s.race, grid: s.grid }), this.links.get(but));
+    return true;
   }
 
   private start(t: number) {
@@ -327,7 +350,9 @@ export class Room extends DurableObject<Env> {
 
   /** Tells the lobby, only when something it needs has changed. */
   private report() {
-    const s = this.s!, k: Omit<News, "n"> = { players: s.seats.length, free: this.free() >= 0, quick: s.quick && s.state === "lobby", starts: s.startsAt }, words = JSON.stringify(k);
+    const s = this.s!, spare = this.spare().length;
+    // A public room is open while it gathers, after a race, and, for games that can, early in a race.
+    const k: Omit<News, "n"> = { players: spare ? Limits.seats - spare : s.seats.length, free: this.free() >= 0, quick: !s.quick ? 0 : s.state !== "race" ? 1 : spare ? 2 : 0, starts: spare ? s.at + this.wait("enter") : s.startsAt }, words = JSON.stringify(k);
     if (words === this.told) return;
     this.told = words;
     this.ctx.waitUntil(this.lobby().news(s.code, { ...k, n: ++s.news }).catch(() => {}));

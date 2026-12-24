@@ -16,11 +16,13 @@ Karts are numbered by their place in the `grid` list of the `start` message, the
 | Request | Answer |
 |---|---|
 | `POST /api/rooms` `{"v":1}` | `{"code":"48213"}`: a new private room |
-| `POST /api/rooms/quick` `{"v":1}` | `{"code":"90077"}`: an open public room with a free seat, or a new one |
+| `POST /api/rooms/quick?enter=1&course=1&balagan=1&sunset=0&level=1` `{"v":1}` | `{"code":"90077"}`: a public room somebody is waiting in, else a public race to enter, else a new room set up like this. Without `enter=1` a race that is on is never the answer |
 | `GET /api/rooms/48213?v=1` | `{"open":true,"players":3}` or 404 |
-| WebSocket `/api/rooms/48213/ws?v=1&id=<32 hex>&racer=2&name=<up to 12 letters>` | the room |
+| WebSocket `/api/rooms/48213/ws?v=1&id=<32 hex>&racer=2&name=<up to 12 letters>&enter=1` | the room |
 
 Codes are five digits, 10000 to 99999. `id` is a random number for this visit; the same id coming back within 20 seconds gets its seat back, marked away while a race is on, and is sent the same `start` message again. Refusals come as a close code: 4001 old version, 4002 room full, 4003 no such room, 4004 rooms are switched off, 4005 broke a limit, 4006 the same player joined somewhere else.
+
+`enter=1` says that the game understands a newcomer in the middle of a race (below).
 
 The invite link is `https://tayelet.ziplyne.agency/r/48213`. It leads to `/play/?room=48213`. `/play/?room=new` makes a private room.
 
@@ -46,10 +48,15 @@ From the room:
 
 - `{"t":"room","code":"48213","public":false,"you":0,"host":0,"state":"lobby|race|over","setup":{…},"startsAt":0,"players":[{"seat":0,"racer":2,"name":"Noa","ready":true,"away":false}]}`: sent to everyone after every change. `startsAt` is a room clock time, 0 when nothing is planned.
 - `{"t":"start","race":3,"at":<room clock, ms>,"seed":12345,"setup":{…},"grid":[{"seat":-1,"racer":4,"name":""},…]}`: the start signal is at `at`, 7.2 seconds after this is sent. Seats -1 are computer rivals and never use a racer a person picked while others are free.
+- `{"t":"grid","race":3,"grid":[…]}`: somebody has entered the race and has a computer rival's kart now.
 - `{"t":"done",…}`: as sent, passed to everyone else.
 - `{"t":"over","race":3,"results":[{"k":1,"ms":187432,"hits":4},{"k":2,"ms":0,"hits":0}]}`: every person who is still there and not away has finished, or 60 seconds after the first person finished. `ms` 0 did not finish, and `hits` is 0 with it.
 
-A public room starts by itself 15 seconds after the first person arrives and stays open to others until then; with everyone in it "ready" it starts at once. Names are kept only in private rooms. In a public room every name is empty and the game shows the racer's own.
+A public room starts by itself 10 seconds after the first person arrives; with everyone in it "ready" it starts at once.
+
+**Entering a race.** Somebody who joins a public room while its race is on takes over a computer rival's kart, from where it is. The newcomer gets the race's `start` message after the `room` message, and the others get `grid`. The seat begins `away`, so the host drives the kart until the newcomer's `back`. A race takes newcomers until 75 seconds after its start signal, as long as nobody has finished, a rival is left, and every game in the room sent `enter=1`. After that they get another room.
+
+Names are kept only in private rooms. In a public room every name is empty and the game shows the racer's own.
 
 ## Binary messages
 

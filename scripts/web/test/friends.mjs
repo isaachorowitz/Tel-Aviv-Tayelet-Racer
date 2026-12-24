@@ -1,5 +1,6 @@
 // friends.mjs <game address> <room server or -> <folder> [course]: two hidden browser pages race in one room the way people do, with the mouse and keys only, so it works on the public build.
-// The first makes the room. The second types its number, on a French keyboard. Both then drive the course by what their own game tells the room. "-" is for the live site, where game and rooms share an address.
+// With MATCH=1 they are strangers: the first presses Race Online and drives off, and the second presses it when that race is well under way.
+// Otherwise the first makes the room. The second types its number, on a French keyboard. Both then drive the course by what their own game tells the room. "-" is for the live site, where game and rooms share an address.
 import { createRequire } from "node:module"; import { mkdirSync, readFileSync } from "node:fs"; import http from "node:http"; import net from "node:net";
 const pw = createRequire(process.env.PW + "/x.js")(process.env.PW), [game, rooms, out, course = "boardwalk"] = process.argv.slice(2), W = 1280, H = 720, wait = (ms) => new Promise((r) => setTimeout(r, ms)); mkdirSync(out, { recursive: true });
 let home = game, front;
@@ -23,18 +24,18 @@ async function open(name, french, where) {
   me.shot = (n) => p.screenshot({ path: `${out}/${name}-${n}.jpg`, type: "jpeg", quality: 82 }).catch(() => {});
   p.on("crash", () => { bad.push(name + " crashed"); }); p.on("pageerror", (e) => bad.push(`${name} ${e}`.slice(0, 200))); p.on("console", (m) => { if (/Fatal|abort|RuntimeError/.test(m.text())) bad.push(`${name} ${m.text()}`.slice(0, 200)); });
   p.on("websocket", (s) => {
-    s.on("framereceived", ({ payload }) => { if (typeof payload !== "string") return; let m; try { m = JSON.parse(payload); } catch { return; } if (m.t === "room") me.room = m; if (m.t === "start") { me.start = m; me.kart = m.grid.findIndex((g) => g.seat === me.room.you); console.log(at(), name, "race starts, kart", me.kart); } if (m.t === "over") { me.over = m; console.log(at(), name, "over", JSON.stringify(m.results)); } if (m.t === "error") console.log(at(), name, payload); });
+    s.on("framereceived", ({ payload }) => { if (typeof payload !== "string") return; let m; try { m = JSON.parse(payload); } catch { return; } if (m.t === "room") me.room = m; if (m.t === "start") { me.start = m; me.kart = m.grid.findIndex((g) => g.seat === me.room.you); console.log(at(), name, "race starts, kart", me.kart); } if (m.t === "grid") { me.grid = m; console.log(at(), name, "sees somebody enter, seats", m.grid.map((g) => g.seat).join(" ")); } if (m.t === "over") { me.over = m; console.log(at(), name, "over", JSON.stringify(m.results)); } if (m.t === "error") console.log(at(), name, payload); });
     s.on("framesent", ({ payload }) => { if (typeof payload === "string" || payload[0] !== 1) return; me.frames++; for (let i = 0; i < payload[8]; i++) { const o = 12 + i * 36; if (payload[o] !== me.kart) continue; const q = [0, 1, 2, 3].map((k) => payload.readInt16LE(o + 16 + k * 2) / 32767); me.at = { t: payload.readInt32LE(4) / 1000, x: payload.readInt32LE(o + 4) / 1000, y: payload.readInt32LE(o + 8) / 1000, yaw: Math.atan2(2 * (q[3] * q[2] + q[0] * q[1]), 1 - 2 * (q[1] * q[1] + q[2] * q[2])), v: Math.hypot(payload.readInt16LE(o + 24), payload.readInt16LE(o + 26)) / 100, flags: payload[o + 1], item: payload.readInt8(o + 3) }; } });
   });
   await p.goto(where); await p.waitForFunction(() => document.querySelector("#cover")?.classList.contains("click"), null, { timeout: 300000 }); console.log(at(), name, "ready to click"); await p.mouse.click(1000, 160); return me;
 }
 const until = async (what, f, s = 90) => { for (let i = 0; i < s * 5; i++) { if (f()) return; await wait(200); } throw new Error("gave up waiting for " + what); };
 async function drive(me) {
-  const n = line.x.length; let flip = 0, near = 0, slow = 0, last = 0, shots = 0;
+  const n = line.x.length; let flip = 0, near = -1, slow = 0, last = 0, shots = 0;
   while (!me.over) {
     await wait(45); const a = me.at; if (!a || a.t < 0) { if (a) await me.hold("gas", true); continue; }
     const far = (i) => Math.hypot(line.x[i] - a.x, line.y[i] * flip - a.y); if (!flip) flip = Math.abs(line.y[0] - a.y) < Math.abs(-line.y[0] - a.y) ? 1 : -1;
-    for (let i = Math.max(0, near - 5), best = 1e9, to = Math.min(n, near + 40); i < to; i++) if (far(i) < best) { best = far(i); near = i; }
+    for (let i = Math.max(0, near - 5), best = 1e9, to = near < 0 ? n : Math.min(n, near + 40); i < to; i++) if (far(i) < best) { best = far(i); near = i; }
     if (a.flags & 16 || near >= n - 2) { for (const k of ["gas", "left", "right"]) await me.hold(k, false); await wait(500); continue; }
     me.top = Math.max(me.top, a.v); me.near = near; const step = Math.hypot(line.x[1] - line.x[0], line.y[1] - line.y[0]) || 1, to = Math.min(n - 1, near + Math.round((7 + a.v * .55) / step)), turn = Math.atan2(line.y[to] * flip - a.y, line.x[to] - a.x) - a.yaw, e = Math.atan2(Math.sin(turn), Math.cos(turn));
     await me.hold("gas", Math.abs(e) < .9 || a.v < 7); await me.hold("right", e > .05); await me.hold("left", e < -.05);
@@ -45,12 +46,20 @@ async function drive(me) {
 }
 let code = 1;
 try {
-  const query = home.includes("?") ? "&" : "?", host = await open("host", false, home + query + "room=new"); await until("a room", () => host.room); const number = host.room.code; console.log(at(), "room", number);
-  const guest = await open("guest", true, home); await wait(5000); await guest.shot("menu"); await guest.click(610, 962); await wait(1800); await guest.shot("friends");
+  const query = home.includes("?") ? "&" : "?", strangers = !!process.env.MATCH, host = await open("host", false, strangers ? home : home + query + "room=new"); let guest, first;
+  if (strangers) {
+    guest = await open("guest", true, home); await wait(5000); await host.shot("menu"); await host.click(436, 869); await until("a public race", () => host.start); await host.shot("alone"); first = drive(host); await until("the race to be on", () => host.at?.t > 12);
+    await guest.click(436, 869); await until("a place in it", () => guest.start && host.grid, 30); if (guest.start.race !== host.start.race || guest.room.code !== host.room.code || host.grid.grid[guest.kart]?.seat !== guest.room.you) throw new Error("not in the same race");
+    await until("its own kart", () => guest.at?.t > 0, 30); console.log(at(), "the guest drives kart", guest.kart, "from", guest.at.t.toFixed(1), "s"); await wait(2500); await guest.shot("entered"); await host.shot("joined");
+  } else {
+   await until("a room", () => host.room); const number = host.room.code; console.log(at(), "room", number);
+  guest = await open("guest", true, home); await wait(5000); await guest.shot("menu"); await guest.click(610, 962); await wait(1800); await guest.shot("friends");
   for (const d of number) { await guest.press([`Digit${d}`, "&é\"'(§è!ç"[d - 1], 0]); await wait(160); } await until("the guest", () => guest.room?.players.length === 2, 60); await wait(1500);
   if (places > 0) { await host.click(96 + 150 + 530 / 4 * (places + .5), 634); await until("the course", () => host.room.setup.course === places, 20); }
   await guest.click(346, 920); await until("ready", () => host.room.players.some((q) => q.ready), 20); await wait(1500); await host.shot("lobby"); await guest.shot("lobby");
-  await host.click(346, 920); await until("the start", () => host.start && guest.start, 60); await Promise.race([Promise.all([drive(host), drive(guest)]), wait(420000)]); await wait(5000); await host.shot("end"); await guest.shot("end");
+  await host.click(346, 920); await until("the start", () => host.start && guest.start, 60);
+  }
+  await Promise.race([Promise.all([first ?? drive(host), drive(guest)]), wait(420000)]); await wait(5000); await host.shot("end"); await guest.shot("end");
   for (const me of all) console.log(me.name, "top speed", (me.top * 3.6).toFixed(0), "km/h, put back", me.stuck ?? 0, "times, messages a second", (me.frames / (me.at?.t || 1)).toFixed(1));
   code = all.every((m) => m.over?.results.find((r) => r.k === m.kart)?.ms > 0) && JSON.stringify(host.over.results) === JSON.stringify(guest.over.results) && !bad.length ? 0 : 1;
 } catch (e) { console.log("FAILED", String(e).slice(0, 300)); for (const m of all) await m.shot("failed"); }

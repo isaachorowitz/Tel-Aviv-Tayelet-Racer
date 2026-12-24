@@ -54,6 +54,7 @@ void SRaceHud::Ask(EAsk What, int32 N, const FString& T, const FRaceSetup* S)
     case EAsk::Again: F.Now = EOnline::Lobby; for (auto& X : F.R.Seats) X.bReady = false; Mode->Preview(Mode->Setup); break;
     }
 }
+void SRaceHud::Joined(const AKart& K) { Note(Known(K), TEXT("Joined the race")); }
 void SRaceHud::Home() { bFriends = bAgain = false; if (bTyping) Name(false); Ask(EAsk::Leave); if (Mode->Phase != EPhase::Menu) Mode->ToMenu(); }
 void SRaceHud::Number(int32 D)
 {
@@ -202,7 +203,7 @@ void SRaceHud::LobbyPage(FPage& P) const
     int32 Here = 0, Ready = 0; for (const FSeat& Q : R.Seats) { Here += !Q.bAway; Ready += Q.bReady && !Q.bAway && Q.Seat != R.Host; }
     if (R.bPublic)
     {
-        P.Text(TEXT("Quick Race"), X - 4, 122, 78, Sand); const FString Dots = FString::ChrN(1 + int32(Since * 2) % 3, '.');
+        P.Text(TEXT("Race Online"), X - 4, 122, 78, Sand); const FString Dots = FString::ChrN(1 + int32(Since * 2) % 3, '.');
         if (R.StartsIn >= 0) { const int32 N = FMath::CeilToInt(R.StartsIn); P.Text(TEXT("Starts in"), X + 680, 190, 28, Fade(Sand, .85f), false, 1); P.Text(FString::FromInt(N), X + 684, 114, 112, N <= 5 ? Sun : Sand, true, 1); }
         P.Text(Here < 2 ? TEXT("Looking for players") + Dots : FString::Printf(TEXT("%d players"), Here), X, 190, 30, Sun, true);
     }
@@ -309,7 +310,7 @@ void SRaceHud::Walk()
             Add(.8f, TEXT("65_slide"), [this, &F, Pack] { Pack(1330, 14); F.bSlide = true; Mode->Player()->Item = 5; Mode->Player()->ItemRoll = 0; Note(TEXT("Galgalatz"), TEXT("Pop on the way to the beach")); }); Add(.5f, TEXT("66_slide_verse"), [Pack] { Pack(1400, 14); });
             Add(.6f, TEXT("67_pause_balagan"), [this, &F] { F.bSlide = false; Mode->Pause(true); }); Add(4, TEXT("68_grid_simulation"), [this, To] { Mode->Pause(false); To(TEXT("boardwalk"), false); Mode->Begin(Mode->Setup); }); Add(.6f, TEXT("69_pause_simulation"), [this] { Mode->Pause(true); }); return;
         }
-        Add(20, TEXT("01_menu"), [] {}); Add(.6f, TEXT("02_menu_quick"), [this, Click] { Row = 6; }); Add(.6f, TEXT("52_menu_cool"), [this, Click] { Click(9, -1); }); Add(.6f, TEXT("03_friends"), [this, Click] { Click(9, -1); Click(7, -1); }); Add(.4f, TEXT("04_friends_typing"), [this, Click] { for (int32 D : {4, 8, 2}) Number(D); }); Add(.4f, TEXT("05_friends_hint"), [this, Click] { Click(22, -1); });
+        Add(20, TEXT("01_menu"), [] {}); Add(.6f, TEXT("02_menu_solo"), [this, Click] { Row = 6; }); Add(.6f, TEXT("52_menu_cool"), [this, Click] { Click(9, -1); }); Add(.6f, TEXT("03_friends"), [this, Click] { Click(9, -1); Click(7, -1); }); Add(.4f, TEXT("04_friends_typing"), [this, Click] { for (int32 D : {4, 8, 2}) Number(D); }); Add(.4f, TEXT("05_friends_hint"), [this, Click] { Click(22, -1); });
         Add(.5f, TEXT("06_joining"), [this, &F] { F.bHold = true; Number(1); Number(3); }); Add(.5f, TEXT("07_finding"), [this, &F] { Home(); F.bHold = true; Ask(EAsk::Quick); }); Add(.5f, TEXT("08_creating"), [this, &F] { Home(); F.bHold = true; Ask(EAsk::Create); });
         Add(1, TEXT("09_host_alone"), [this, Click, Fill] { Fill(1, 0, false); }); Add(.4f, TEXT("10_host_copied"), [this, Click] { Click(2, -1); }); Add(3, TEXT("11_host_eight"), [this, Click, Fill] { Fill(8, 0, false); Row = 0; }); Add(.7f, TEXT("12_host_rules"), [this, Click] { Click(4, Mode->Courses.Num() - 1); Click(6, 1); });
         Add(.5f, TEXT("13_name_typing"), [this, Click] { Click(3, -1); Typed.Reset(); for (TCHAR C : FString(TEXT("Bartholomew"))) Letter(C); }); Add(.5f, TEXT("14_name_hebrew"), [this] { Typed.Reset(); for (TCHAR C : FString(TEXT("אברהם שמואלי"))) FSlateApplication::Get().ProcessKeyCharEvent(FCharacterEvent(C, FModifierKeysState(), 0, false)); UE_LOG(LogTemp, Display, TEXT("RACE_TYPED %d of 12 by key, focus %d"), Typed.Len(), int32(HasAnyUserFocus().IsSet())); }); Add(.5f, TEXT("15_name_saved"), [this] { Name(true); });
@@ -323,7 +324,7 @@ void SRaceHud::Walk()
         Add(3.6f, TEXT("40_results_filling"), [this, Click, &F, Put] { F.Now = EOnline::Racing; F.Why.Reset(); Mode->Pause(false); const float L = Mode->Course().Length; int32 N = 0; for (int32 I = 0; I < Mode->Karts.Num(); ++I) if (I == Mode->PlayerAt) Put(I, L - 34, 0, 16); else { Put(I, N < 2 ? L - 30 - N * 2 : 900 + N * 90, N & 1 ? 1.5f : -1.5f, 16); ++N; } }, Table); Add(.6f, TEXT("41_results_waiting"), [this, Click] { Click(0, -1); });
         Add(1.5f, TEXT("42_results"), [this, Click, &F] { bAgain = false; F.Now = EOnline::Results; F.bHold = true; Mode->Watching = -1; int32 N = 0; for (int32 I : Mode->Order) { AKart& K = *Mode->Karts[I]; if (!K.bDone && N++ < 4) { K.bDone = true; K.Finish = 182.4f + N * 2.31f; K.Landed = N * 3; } } }); Add(2, TEXT("43_again"), [this, Click, &F] { F.bHold = true; Click(0, -1); });
         Add(3, TEXT("44_one_person_race"), [this, Click, Fill, &F] { Fill(1, 0, false); F.bHold = false; F.People = 1; Ask(EAsk::Go); }); Add(8, TEXT("45_one_person_start"), [] {}, Off); Add(3.6f, TEXT("46_one_person_results"), [this, Put] { Put(Mode->PlayerAt, Mode->Course().Length - 34, 0, 16); }, Table); Add(2, TEXT("47_menu_again"), [this, Click] { Click(2, -1); });
-        Add(3, TEXT("48_alone_grid"), [this, Click] { Click(5, -1); }); Add(6, TEXT("49_alone_pause"), [this] { Mode->Pause(true); });
+        Add(3, TEXT("48_alone_grid"), [this, Click] { Click(6, -1); }); Add(6, TEXT("49_alone_pause"), [this] { Mode->Pause(true); });
         // The order Hebrew is put in for the browser, where nothing else would show a mistake.
         const TCHAR* Say[][2] = {{TEXT("שלום"), TEXT("םולש")}, {TEXT("Dan דני"), TEXT("Dan ינד")}, {TEXT("אבי 2 Cool"), TEXT("Cool 2 יבא")}, {TEXT("Dan דני כהן 7"), TEXT("Dan 7 ןהכ ינד")}, {TEXT("נועה 12"), TEXT("12 העונ")}, {TEXT("Maya"), TEXT("Maya")}, {TEXT("2Cool דני"), TEXT("2Cool ינד")}, {TEXT("דני 2Cool אבי"), TEXT("יבא 2Cool ינד")}, {TEXT("נועה כהן-לוי"), TEXT("יול-ןהכ העונ")}, {TEXT("Dan 7 דני"), TEXT("Dan 7 ינד")}, {TEXT("7 דני"), TEXT("ינד 7")}, {TEXT("דני7"), TEXT("7ינד")}, {TEXT("אבי Cool Guy 3"), TEXT("Cool Guy 3 יבא")}};
         for (const auto& X : Say) { const bool b = Drawn(X[0]) == X[1]; UE_LOG(LogTemp, Display, TEXT("RACE_DRAWN %s %s -> %s"), b ? TEXT("ok") : TEXT("WRONG"), X[0], *Drawn(X[0])); }

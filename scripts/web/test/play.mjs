@@ -17,7 +17,7 @@ try{
   if(steps.includes("mixed")){await at2(462,227);await wait(1500)} else if(steps.includes("boardwalk")){await at2(250,227);await wait(1500)}
   if(steps.includes("racer")){await at2(404,350);await wait(1500);await shot("05-racer")}
   if(steps.includes("race")){
-    await at2(341,679); await wait(4000); await shot("06-grid"); await p.keyboard.down("w"); await wait(9000); await shot("07-drive"); await hold("d",350); await wait(1500); await hold("a",350); await p.keyboard.press("e"); await wait(400); await shot("08-item"); await p.keyboard.press("c"); await wait(900); await shot("09-camera"); await p.keyboard.press("h"); await p.keyboard.up("w");}
+    await at2(205,751); await wait(4000); await shot("06-grid"); await p.keyboard.down("w"); await wait(9000); await shot("07-drive"); await hold("d",350); await wait(1500); await hold("a",350); await p.keyboard.press("e"); await wait(400); await shot("08-item"); await p.keyboard.press("c"); await wait(900); await shot("09-camera"); await p.keyboard.press("h"); await p.keyboard.up("w");}
   if(steps.includes("pause")){await p.keyboard.press("p"); await wait(900); await shot("10-pause")}
   console.log("audio",await p.evaluate(()=>JSON.stringify({lock:!!document.pointerLockElement,iso:crossOriginIsolated})));
 }catch(e){console.log("FAILED",String(e).slice(0,400));await shot("99-failed")}

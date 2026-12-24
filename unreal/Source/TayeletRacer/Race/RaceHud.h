@@ -15,6 +15,8 @@ public:
     void Forget() { Mode = nullptr; }
     void Press(int32 R, int32 C) { Act(R, C); }
     /** A line at the bottom left for three seconds, such as the name of a radio station. */
+    /** Somebody came into the race that is on. */
+    void Joined(const AKart& K);
     void Note(const FString& Big, const FString& Small) { NoteBig = Big; NoteSmall = Small; NoteLeft = 3; }
     virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const override;
     virtual void Tick(const FGeometry& Geo, const double Now, const float Dt) override;
@@ -55,7 +57,7 @@ private:
     /** The pretend room behind -RaceFakeRoom, and the walk through every screen behind -RaceFakeTour. */
     struct FFake; TSharedPtr<FFake> Fake; void Pretend(float Dt); void Walk();
     ARaceMode* Mode = nullptr; int32 Row = 0, Was = -1; uint64 Read = 0; float Since = 0, Tapped = 0, Saved = 0, CardAt = 0; bool bCard = false, bStick = false; int32 LastRank = 0; float RankPop = 0; FString Beach; float ZoneAt = 0;
-    FString NoteBig, NoteSmall; float NoteLeft = 0;
+    FString NoteBig, NoteSmall; float NoteLeft = 0; FVector2D MouseWas = FVector2D::ZeroVector; float MouseLeft = 0;
     int32 LastBeans = 0; float BeanPop = 0, SchugLong = 0, SchugAge = 0, TicketAge = 0, Poor = 0;
     bool bFriends = false, bTyping = false, bSat = false, bAgain = false, bPasting = false; FString Code, Typed, Last, Hint; EAsk Asked = EAsk::Leave; float Copied = 0; int32 Told[4] = {-1, -1, -1, -1}; float Changed[4] = {};
     mutable TMap<int32, FVector2f> TagAt; mutable TArray<FHot> Hot; mutable TMap<FString, TSharedPtr<FSlateBrush>> Pics;

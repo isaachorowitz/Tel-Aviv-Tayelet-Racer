@@ -38,7 +38,7 @@ static const FName Words[] = {TEXT("Word0"), TEXT("Word1"), TEXT("Word2"), TEXT(
 struct FStation { const TCHAR* Tune; const TCHAR* Name; const TCHAR* Song; };
 static const FStation Dials[] = {
     {TEXT(""), TEXT("Race FM"), TEXT("Music to overtake to")},
-    {TEXT("NaNach_Song"), TEXT("Radio Na Nach"), TEXT("Na Nach Nachma, all day long")},
+    {TEXT("NaNach_Song"), TEXT("Radio Na Nach"), TEXT("Live from King David's Tomb")},
     {TEXT("NaNach_Traffic"), TEXT("Traffic Radio"), TEXT("Jam on Ayalon. And here.")},
     {TEXT("NaNach_Savta"), TEXT("Kol Savta 88 FM"), TEXT("First eat. Then a song.")}};
 static const TCHAR* Sea[] = {
@@ -74,6 +74,12 @@ public:
             // It lands with the clash of the song, then moves up and bounces out the seconds that are left.
             const float T = FullFor - Full, In = FMath::Clamp(T / .16f, 0.f, 1.f), Up = FMath::SmoothStep(1.3f, 1.75f, T), Out_ = FMath::Clamp(Full / .3f, 0.f, 1.f); const float W = FMath::Lerp(1020.f, 760.f, Up) * S * (2.2f - 1.2f * In) * (1 + .055f * Kick), Y = Z.Y * .175f;
             if (A->Said <= 0 && A->Mode->CallLeft <= 0) Pic(TEXT("Van"), Mid, Y, W, FLinearColor(1, 1, 1, In * Out_), 1.6f * FMath::Sin(Beat * PI)); for (int32 I = 0; I < 5; ++I) { const float U = FMath::Clamp((Full - I * FullFor / 5) / (FullFor / 5), 0.f, 1.f); Pic(Words[4 - I], Mid + (I - 2) * 104 * S, Z.Y - 40 * S - 5 * S * Kick, 104 * S, FMath::Lerp(FLinearColor(1, 1, 1, .25f), Hue(4 - I), U)); }
+        }
+        // What the crowd sings: under the big words at full Na Nach, and beside the road when it is only the radio.
+        if (const TCHAR* Line = A->Singing(); Line && A->Mode->CallLeft <= 0 && (Full <= 0 || A->Said <= 0))
+        {
+            const float B = FMath::Fmod(Beat, 16.f), T = FMath::Clamp(B * 2, 0.f, 1.f) * FMath::Clamp((16 - B) * 2, 0.f, 1.f) * (Full > 0 ? FMath::Clamp(Full / .3f, 0.f, 1.f) : 1.f); const FLinearColor C = FMath::Lerp(FLinearColor(1, .88f, .67f, T), FLinearColor(1, 1, 1, T), Kick);
+            if (Full > 0) Text(Line, Mid, Z.Y * .175f + (30 + 1020 * .0732f) * S, 40, C, .5f); else Text(Line, 96 * S, Z.Y * .56f + 84 * S, 28, C, 0);
         }
         if (A->Label > 0) { const float T = FMath::Clamp((7 - A->Label) * 5, 0.f, 1.f) * FMath::Clamp(A->Label * 3, 0.f, 1.f), X = (96 - 40 * (1 - T)) * S, Y = Z.Y * .56f; const FStation& D = Dials[A->Dial]; Text(D.Name, X, Y, 40, FLinearColor(1, .58f, .05f, T), 0); Text(A->bHint ? FString(TEXT("N changes the station")) : FString(D.Song), X, Y + 42 * S, 26, FLinearColor(1, .88f, .67f, T), 0, false); }
         if (A->Said > 0 && A->Mode->CallLeft <= 0) { const float T = FMath::Clamp((A->SaidFor - A->Said) * 5, 0.f, 1.f) * FMath::Clamp(A->Said * 2.5f, 0.f, 1.f), Y = 208 * S; if (!A->Small.IsEmpty()) Text(A->Small, Mid, Y - 42 * S, 25, FLinearColor(1, .58f, .05f, T), .5f, false); FString One = A->Big, Two; if (One.Len() > 52) { int32 Cut = One.Len() / 2; while (Cut < One.Len() - 1 && One[Cut] != ' ') ++Cut; Two = One.Mid(Cut + 1); One = One.Left(Cut); }
@@ -181,6 +187,12 @@ void ANaNach::Set(ARaceMode* InMode, bool bRace)
 }
 FName ANaNach::Station() const { return Dial ? FName(Dials[Dial].Tune) : FName(Mode->Setup.bBalagan ? TEXT("Music_Balagan") : TEXT("Music_Pure")); }
 void ANaNach::Tune(FName What) { if (Playing == What) return; if (What == TEXT("NaNach_Song")) SongAt = FPlatformTime::Seconds(); Playing = What; Mode->Audio->Music(What); }
+bool ANaNach::Talking() const { return Said > 0 || (Mode && Full(Mode->PlayerAt) > 0 && Singing()); }
+const TCHAR* ANaNach::Singing() const
+{
+    // The recording is 32 bars long. It opens with the words, and from the fifth bar the crowd sings without any.
+    if (Playing != TEXT("NaNach_Song") || bHome) return nullptr; const float B = FMath::Fmod(Beat(), 128.f); return B < 16 ? TEXT("Nachman Me'uman, Nachman Me'uman") : B < 32 ? TEXT("Na na na na, na na na na") : nullptr;
+}
 void ANaNach::Radio()
 {
     if (!Mode || !bRacing || Mode->Phase == EPhase::Menu || Mode->Phase == EPhase::Done) return; Dial = (Dial + 1) % UE_ARRAY_COUNT(Dials); Label = 4.5f; bHint = false; Mode->Audio->Flat(TEXT("Click"), .7f); if (Full(Mode->PlayerAt) <= 0) Tune(Station());

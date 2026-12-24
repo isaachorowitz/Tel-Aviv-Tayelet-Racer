@@ -45,6 +45,8 @@ Four courses: **Boardwalk** (3.5 km on the promenade), **Street** (3.5 km on Her
 
 **Simulation** is a plain kart race. **Balagan** adds items from the coolers on the road: hummus, falafel, a matkot ball, limonana, krembo, Savta's slipper, schug, chickpeas, a watermelon, a parking ticket and a scooter. In Balagan, hold a slide through a turn and let go for a boost: the longer the slide, the bigger the boost. Drive through all five words, Na, Nach, Nachma, Nachman and Me'uman, for eight seconds of full Na Nach.
 
+**Race Online** puts you in a race with whoever else is playing. When a race is already on, you take over one of its computer rivals. **Race Solo** is you against the computer.
+
 **Race Friends** makes a room for up to eight people. Send the link or read out the five digits. Computer rivals fill the empty karts, and drive for anybody who leaves or switches to another tab.
 
 **Cool and Quiet**, in the menu and on the pause screen, draws less often and in less detail, for a computer whose fans are loud.
@@ -89,7 +91,7 @@ scripts/web/build.sh all                                                 # copy,
 CONFIG=Development scripts/web/build.sh cook                             # a build that accepts test switches in the address
 NAMES='C_ D_' scripts/web/build.sh copy light                            # redo some models from the originals
 FRESH=1 scripts/web/build.sh all                                         # after a change to lighten.py; new content is found by itself
-scripts/release/upload.sh ~/Library/Caches/tayelet-racer/web/out/Wasm web/1.1.0    # a new folder for every release
+scripts/release/upload.sh ~/Library/Caches/tayelet-racer/web/out/Wasm web/1.2.0    # a new folder for every release
 cd site && npm test && npm run deploy                               # after pointing PLAY in wrangler.jsonc at that folder
 ```
 
@@ -102,6 +104,8 @@ The browser tests run in hidden Chrome. Set `PW` to a `playwright-core` folder f
 ```bash
 T=scripts/web/test; OUT=~/Library/Caches/tayelet-racer/web/out/Wasm
 bash $T/with.sh 8811 none $OUT node $T/play.mjs http://localhost:8811/ <folder>              # clicks and drives like a visitor
+bash $T/with.sh 8811 none $OUT node $T/mouse.mjs http://localhost:8811/ <folder>             # the pointer is never lost
+MATCH=1 bash $T/with.sh 8811 none $OUT node $T/friends.mjs http://localhost:8811/ http://localhost:8799 <folder>    # two strangers in one race
 bash $T/with.sh 8811 none $OUT node $T/tour.mjs "http://localhost:8811/?args=-RaceTour%20-RaceAuto%3Dboardwalk%20-NoCount" <folder> 230    # Development build: race, finish screen, sound, saved picture
 node $T/again.mjs <folder>                                                                   # live: a first and a return visit
 python3 $T/doctor.py "https://tayelet.ziplyne.agency/play/?nocount=1"                        # live: Epic's hosting check
@@ -147,6 +151,7 @@ The code is under the [MIT License](LICENSE). It doesn't cover these:
 - **Characters, logo, screenshots and other pictures of the game:** © Isaac Horowitz, all rights reserved.
 - **Map-based data in `world/race` and `unreal/Content/Survey`:** [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), © OpenStreetMap contributors and the other sources in [CREDITS.md](CREDITS.md).
 - **Comparison pictures in `docs`:** each follows the license of its photo, listed in [the folder's credits](docs/2026-12-23-comparison/CREDITS.md).
+- **The Na Nach song:** a live recording from [King David's Tomb](https://www.youtube.com/watch?v=NY6BbTLZaYs), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), edited to loop. It isn't in this repository, only in the game.
 - **Rubik typeface:** [SIL Open Font License](site/public/OFL.txt).
 
 Unreal Engine is a trademark of Epic Games, Inc. This project isn't affiliated with Epic Games, Anthropic, Higgsfield or any hotel or place shown in it.

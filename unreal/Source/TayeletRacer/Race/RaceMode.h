@@ -26,6 +26,9 @@ public:
     void Begin(const FRaceSetup& S);
     void ToMenu();
     void Recover(AKart& K, const TCHAR* Why);
+    /** Somebody has come into the race that is on and has this kart from now on. */
+    void Seat(int32 KartIndex, const Race::FGridSlot& X);
+    float Skill(int32 Racer) const;
     const Race::FCourse& Course() const { return Courses[Setup.Course]; }
     AKart* Player() const { return Karts.IsValidIndex(PlayerAt) ? Karts[PlayerAt].Get() : nullptr; }
     float Clock() const { return RaceClock; }

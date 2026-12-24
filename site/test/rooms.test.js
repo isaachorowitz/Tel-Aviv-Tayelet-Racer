@@ -16,7 +16,7 @@ function place() {
   return {
     headers, ask, look: (code) => fetch(`${site}/api/rooms/${code}?v=1`, { headers }),
     room: async (quicker) => (await ask("", { quicker }).then((r) => r.json())).code,
-    quick: async () => (await ask("/quick").then((r) => r.json())).code,
+    quick: async (enter = false, quicker, like = "") => (await ask(`/quick?${enter ? "enter=1" : ""}${like}`, { quicker }).then((r) => r.json())).code,
     join: (code, o = {}, on = site) => { const p = new Player(on, code, { headers, ...o }); all.push(p); return p.until("arrival", () => p.room || p.closed); },
     end: () => all.forEach((p) => p.leave()),
   };
@@ -145,19 +145,6 @@ describe("rooms", { concurrency: Number(process.env.AT_ONCE) || true }, () => {
     await d.until("c host", () => d.room.host === c.room.you); const home = await at.join(code, { id: b.id }); assert.equal(home.room.you, 1); assert.equal(home.seat.away, false); assert.equal(home.start, null); at.end();
   });
 
-  test("two people looking for a race in the same instant meet, and nine need two rooms", async () => {
-    const two = [place(), place()], codes = await Promise.all(two.map((p) => p.quick())); assert.equal(codes[0], codes[1]);
-    const [a, b] = await Promise.all(two.map((p, i) => p.join(codes[0], { name: "Secret", racer: i })));
-    await a.until("each other", () => a.room.players.length === 2); assert.equal(a.room.public, true); assert.deepEqual(a.room.players.map((p) => p.name), ["", ""]);
-    const planned = a.room.startsAt; assert.ok(planned - Date.now() > 13_000 && planned - Date.now() <= 15_000);
-    a.say({ t: "go" }); a.say({ t: "set", setup: { field: 2 } }); a.say({ t: "me", name: "Noa", ready: true }); await b.until("a ready", () => b.room.players.some((p) => p.ready)); assert.equal(b.room.state, "lobby"); assert.equal(b.room.players.some((p) => p.name), false);
-    b.say({ t: "me", ready: true }); await b.until("a start at once", () => b.start); assert.equal(b.start.grid.length, 8); assert.ok(b.start.setup.course < 3 && b.start.grid.every((g) => g.racer >= 0 && g.racer < 9)); assert.ok(Math.abs(b.start.at - Date.now() - 7200) < 300); assert.equal(new Set(b.start.grid.map((g) => g.racer)).size, 8);
-    const nine = Array.from({ length: 9 }, place), where = await Promise.all(nine.map((p) => p.quick())), all = await Promise.all(nine.map((p, i) => p.join(where[i])));
-    assert.ok(all.every((p) => !p.closed)); assert.ok(new Set(where).size >= 2); assert.ok(!where.includes(codes[0]), "a race that is on is not offered");
-    const first = all[0]; await first.until("its own start", () => first.start, 17_000); assert.ok(Date.now() - first.room.startsAt > 0);
-    [...two, ...nine].forEach((p) => p.end());
-  });
-
   test("everyone leaving in the middle of a race ends it, and the empty room goes", async () => {
     const { all, at, code } = await race(3, { keep: 400, empty: 1500 }); all.forEach((p) => p.drive()); await wait(300); at.end(); await wait(900);
     assert.deepEqual(await at.look(code).then((r) => r.json()), { open: true, players: 0 }); const next = await at.join(code); assert.equal(next.room.state, "over"); assert.equal(next.room.host, next.room.you);
@@ -236,5 +223,54 @@ describe("rooms", { concurrency: Number(process.env.AT_ONCE) || true }, () => {
       await down(); await up("off"); assert.equal((await at.join(code, { id: a.id }, on)).closed, 4004); assert.equal((await at.ask("", {}, on)).status, 503); assert.equal((await at.ask("/quick", {}, on)).status, 503);
       assert.match(await fetch(`${on}/r/${code}`).then((r) => r.text()), /This race has closed/);
     } finally { await down(); await rm(folder, { recursive: true, force: true }); }
+  });
+});
+
+// Everybody who wants a public race is sent to the same place, so these go one by one, each when the rooms of the last have closed.
+describe("public rooms", { concurrency: 1 }, () => {
+  /** A public room nobody has been in, however many earlier tests left waiting for people. */
+  const fresh = async (at, quicker) => { for (const seen = new Set(); ; ) { const code = await at.quick(true, { empty: 300, ...quicker }), p = await at.join(code, { enter: true, racer: 1 }); if (p.room.players.length === 1 && p.room.state === "lobby" && p.room.startsAt > Date.now() + 9_500) return [code, p]; seen.add(code); p.leave(); if (seen.size > 20) throw new Error("no fresh room"); await wait(400); } };
+  test("a newcomer takes over a computer rival in a public race that is on", async () => {
+    const at = place(), me = { enter: true }, [code, a] = await fresh(at, { lead: 0, enter: 6000 });
+    a.say({ t: "me", ready: true }); await a.until("a race alone", () => a.start && a.room.state === "race"); a.drive(); const was = a.start.grid;
+    const [b, c] = await Promise.all([at.join(code, { ...me, racer: was.find((g) => g.seat < 0).racer }), at.join(code, { ...me, racer: 1 })]);
+    for (const p of [b, c]) {
+      await p.until("its start", () => p.start); assert.equal(p.start.race, a.start.race); assert.equal(p.start.at, a.start.at); assert.ok(p.kart >= 0); assert.equal(p.start.grid.length, 8);
+      assert.ok(kinds(p).indexOf("room") < kinds(p).indexOf("start"), "it knows its seat before it looks for itself on the grid"); assert.equal(p.seat.away, true);
+    }
+    await a.until("news of both", () => a.kart >= 0 && [b, c].every((p) => a.start.grid[p.kart]?.seat === p.room.you)); assert.equal(a.kart, was.findIndex((g) => g.seat === a.room.you));
+    assert.equal(was[b.kart].racer, b.start.grid[b.kart].racer, "the rival with the face they picked"); assert.equal(a.start.grid[c.kart].racer, 1);
+    // Until its game is there the host drives the kart, and tells it where. Then it is the newcomer's.
+    assert.ok(a.karts.includes(b.kart)); a.drive(15, (k) => ({ k, x: 100 + k })); await wait(200); assert.equal(b.bin.length, 0);
+    b.say({ t: "back" }); await b.until("its own kart, where the host had it", () => !b.seat.away && b.bin.length); assert.equal(b.bin[0].readInt32LE(12 + 36 * a.karts.concat(b.kart).sort((x, y) => x - y).indexOf(b.kart) + 4), (100 + b.kart) * 1000);
+    await a.until("one kart less", () => !a.karts.includes(b.kart)); b.drive(15, (k) => ({ k, x: 500 })); const from = a.bin.length; await a.until("b's driving", () => a.bin.slice(from).some((m) => m[12] === b.kart));
+    c.say({ t: "back" }); c.drive(); await wait(100); const later = await at.quick(true); assert.equal(later, code, "the next one is sent here too"); const old = await at.quick(false, { empty: 100 }); assert.notEqual(old, code, "a game that cannot enter is not");
+    a.done(); b.done(1200); c.done(1300); for (const p of [a, b, c]) await p.until("the end", () => p.over); assert.deepEqual(a.over.results.slice(0, 3).map((r) => r.k), [a.kart, b.kart, c.kart]); at.end(); await wait(500);
+  });
+
+  test("a race is closed to newcomers late, after a finish, when a game there would not understand, and when private", async () => {
+    const at = place(), ready = async (p) => { p.say({ t: "me", ready: true }); await p.until("a race", () => p.start && p.room.state === "race"); p.drive(); };
+    const [late, a] = await fresh(at, { lead: 0, enter: 500 }); await ready(a); await wait(700); const b = await at.join(late, { enter: true }); await wait(200); assert.equal(b.start, null); assert.equal(b.room.state, "race"); assert.notEqual(await at.quick(true), late);
+    a.done(); await a.until("the end", () => a.over); assert.equal(b.room.players.length, 2); at.end();
+    const to = place(), [mixed, c] = await fresh(to, { lead: 0 }), d = await to.join(mixed); c.say({ t: "me", ready: true }); await ready(d); c.drive(); const e = await to.join(mixed, { enter: true }); await wait(200); assert.equal(e.start, null);
+    to.end(); const { at: own, code, all } = await race(1, {}, { field: 8 }); all[0].drive(); const f = await own.join(code, { enter: true }); await wait(200); assert.equal(f.start, null); own.end();
+  });
+
+  test("a new public room is set up like its first player's menu", async () => {
+    const at = place(), seen = []; for (const like of ["&course=2&balagan=0&sunset=1&level=2", "&course=3&balagan=1&sunset=0&level=7"]) { await wait(600); const code = await at.quick(true, { empty: 100 }, like), p = await at.join(code, { enter: true }); seen.push(p.room.setup); p.leave(); await wait(600); }
+    assert.deepEqual(seen[0], { course: 2, balagan: false, sunset: true, level: 2, field: 8 }); assert.ok(seen[1].course < 3); assert.equal(seen[1].level, 1); at.end();
+  });
+
+  test("two people looking for a race in the same instant meet, and nine need two rooms", async () => {
+    const two = [place(), place()], codes = await Promise.all(two.map((p) => p.quick())); assert.equal(codes[0], codes[1]);
+    const [a, b] = await Promise.all(two.map((p, i) => p.join(codes[0], { name: "Secret", racer: i })));
+    await a.until("each other", () => a.room.players.length === 2); assert.equal(a.room.public, true); assert.deepEqual(a.room.players.map((p) => p.name), ["", ""]);
+    const planned = a.room.startsAt; assert.ok(planned - Date.now() > 8_000 && planned - Date.now() <= 10_000);
+    a.say({ t: "go" }); a.say({ t: "set", setup: { field: 2 } }); a.say({ t: "me", name: "Noa", ready: true }); await b.until("a ready", () => b.room.players.some((p) => p.ready)); assert.equal(b.room.state, "lobby"); assert.equal(b.room.players.some((p) => p.name), false);
+    b.say({ t: "me", ready: true }); await b.until("a start at once", () => b.start); assert.equal(b.start.grid.length, 8); assert.ok(b.start.setup.course < 3 && b.start.grid.every((g) => g.racer >= 0 && g.racer < 9)); assert.ok(Math.abs(b.start.at - Date.now() - 7200) < 300); assert.equal(new Set(b.start.grid.map((g) => g.racer)).size, 8);
+    const nine = Array.from({ length: 9 }, place), where = await Promise.all(nine.map((p) => p.quick())), all = await Promise.all(nine.map((p, i) => p.join(where[i])));
+    assert.ok(all.every((p) => !p.closed)); assert.ok(new Set(where).size >= 2); assert.ok(!where.includes(codes[0]), "a race that is on is not offered to a game that cannot enter it");
+    const first = all[0]; await first.until("its own start", () => first.start, 12_000); assert.ok(Date.now() - first.room.startsAt > 0);
+    [...two, ...nine].forEach((p) => p.end());
   });
 });

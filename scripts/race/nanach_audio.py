@@ -1,4 +1,4 @@
-"""python nanach_audio.py <folder of recordings> : the Na Nach song, the five words, the van man, the man by the sea and two radio stations.
+"""python nanach_audio.py <folder of recordings> : the five words, the van man, the man by the sea and two radio stations.
 Everything on the song runs at 140 beats a minute, the same clock the dancers and the kart hop to. Needs numpy, scipy and pyworld."""
 import sys,subprocess,pathlib,warnings,numpy as np
 warnings.filterwarnings('ignore')
@@ -28,7 +28,7 @@ def sing(x,notes,length,keep=.3,cents=0):
     up=min((-12,0,12),key=lambda o:abs(np.log2(hz(np.mean(notes)+o)/mid)));p=np.linspace(0,len(notes),m,endpoint=False).astype(int);want=hz(np.array(notes)[p]+up+cents/100);k=np.hanning(9);want=np.convolve(np.pad(np.log(want),4,'edge'),k/k.sum(),'valid')
     F=np.where(v[i],np.exp(want+keep*np.log(np.maximum(f[i],1)/mid)*.5),0);return pw.synthesize(F,sp[i],ap[i],R)
 A,Bb,G,Fs,D,C,Eb=57,58,55,54,50,60,51
-TUNE=[[[A],[A],[Bb,A],[G,A],[A,Fs,D]],[[A],[A],[C,Bb],[A,G],[Fs,Eb,D]]];AT=(0,1,2,4,6);LONG=(.85,.85,1.75,1.75,1.7)
+TUNE=[[[A],[A],[Bb,A],[G,A],[A,Fs,D]],[[A],[A],[C,Bb],[A,G],[Fs,Eb,D]]];LONG=(.85,.85,1.75,1.75,1.7)
 GANG=[pieces(load('chant-%d'%i),5) for i in(1,2,3,4)]
 def room(sec=.7):
     n=int(sec*R);return np.stack([rng.normal(size=n)*np.exp(-np.arange(n)/R*7) for _ in(0,1)],1)*.035
@@ -45,24 +45,15 @@ def crowd(word,verse=0):
     return y
 def wet(y): return np.stack([fftconvolve(y[:,c],IR[:,c]) for c in(0,1)],1)[:len(y)]+y
 WORDS=[[crowd(w,k) for w in range(5)] for k in(0,1)]
-def chant(y,bar,k):
-    for w in range(5): q=WORDS[k][w];i=int((bar*BAR+AT[w]*BEAT)*R);q=q[:len(y)-i];y[i:i+len(q)]+=q
 def pluck(m,sec=.5,bright=.5):
     f=hz(m);t=np.arange(int(sec*R))/R;return sum(bright**h*np.sin(2*np.pi*f*(h+1)*t)*np.exp(-t*(5+3*h)) for h in range(6))*np.minimum(1,t*400)*.3
-# The song: 28 bars, cut on the beat so that it loops without a seam.
-P=.0356;N=round(28*BAR*R);bed=load('song-instrumental',2);tail=bed[int(P*R)+N:int(P*R)+N+int(.02*R)];bed=bed[int(P*R):int(P*R)+N].copy();h=np.linspace(0,1,len(tail))[:,None];bed[:len(tail)]=bed[:len(tail)]*h+tail*(1-h)
-v=np.zeros((N,2))
-for bar,k in((0,0),(2,1),(6,0),(12,0),(14,1),(20,0),(22,1),(24,0),(26,1)): chant(v,bar,k)
 simcha=pieces(load('voice-simcha'),4,.02);van=pieces(load('voice-megaphone'),4,.02)
-put(v,norm(simcha[3]),8*BAR,1.9);put(v,norm(band(van[2],350,4200)),16.5*BAR,2.3)
-w=wet(v);w[:int(.5*R)]+=0;e=np.convolve(np.abs(v).max(1),np.ones(2400)/2400,'same');e/=np.percentile(e,95);b=bed-band(bed,500,3200)*(.62*np.clip(e,0,1))[:,None];b*=(1-.22*np.clip(e,0,1))[:,None]
-save('NaNach_Song',b/np.sqrt((b**2).mean())*.13+w/np.sqrt((v[np.abs(v).max(1)>.02]**2).mean())*.135,.2)
 # Each part of the phrase, sung when its note is caught, with a bell that climbs from one to the next.
 for i in range(5):
     y=WORDS[0][i];z=np.zeros((len(y)+int(.35*R),2));z[:len(y)]=y
     for q,n in enumerate((0,7,12)): put(z,pluck((74,75,78,79,81)[i]+n,.5),q*.05,.45,(-.3,0,.3)[q])
     save('NaNach_Word_%d'%i,wet(z),.2)
-# All five: a run up the scale and one great clash, laid over the start of the song.
+# All five: a run up the scale and one great clash, laid over the start of the song, which nanach_song.py makes.
 z=np.zeros((int(2.6*R),2));t=np.arange(int(2.2*R))/R
 for i,m in enumerate((62,63,66,67,69,70,73,74,78,79,81,82,85,86)): put(z,pluck(m,.7,.6),i*BEAT/8,.8,(-1)**i*.5)
 clash=band(rng.normal(size=len(t)),3000,15000)*np.exp(-t*2.6);put(z,clash,BEAT*1.75,.5)

@@ -58,7 +58,7 @@ namespace Race
         }
         void Dial()
         {
-            Drop(); const int32 Mine = Turn; const FString Url = Base.Replace(TEXT("http"), TEXT("ws")) + FString::Printf(TEXT("/api/rooms/%s/ws?v=%d&id=%s&racer=%d&name=%s"), *Want, NetVersion, *Id, N.Mode.Setup.Racer, *FGenericPlatformHttp::UrlEncode(N.Name));
+            Drop(); const int32 Mine = Turn; const FString Url = Base.Replace(TEXT("http"), TEXT("ws")) + FString::Printf(TEXT("/api/rooms/%s/ws?v=%d&enter=1&id=%s&racer=%d&name=%s"), *Want, NetVersion, *Id, N.Mode.Setup.Racer, *FGenericPlatformHttp::UrlEncode(N.Name));
             Socket = FWebSocketsModule::Get().CreateWebSocket(Url, TArray<FString>());
             Socket->OnConnected().AddLambda([this, Mine] { if (Mine != Turn) return; bOpen = true; NextPing = 0; Pings = 0; Trips.Reset(); });
             Socket->OnConnectionError().AddLambda([this, Mine](const FString& Error) { if (Mine == Turn) { UE_LOG(LogTemp, Display, TEXT("RACE_NET no connection: %s"), *Error); Gone(0); } });
@@ -119,6 +119,7 @@ namespace Race
             }
             else if (T == TEXT("room")) Hear(*J);
             else if (T == TEXT("start")) Start(*J);
+            else if (T == TEXT("grid")) { if (int32(Num(TEXT("race"))) == Race && N.Now == EOnline::Racing) Enter(*J); }
             else if (T == TEXT("done")) { if (int32(Num(TEXT("race"))) == Race && N.Now == EOnline::Racing) Arrive(int32(Num(TEXT("k"))), Num(TEXT("ms")), int32(Num(TEXT("hits")))); }
             else if (T == TEXT("over"))
             {
@@ -159,13 +160,23 @@ namespace Race
             if (bFirst && AutoRoom.Len()) N.Mode.Note(FString::Printf(TEXT("RACE_ROOM %s seat=%d"), *H.Code, H.You));
             Owners();
         }
+        static TArray<FGridSlot> Drawn(const FJsonObject& J)
+        {
+            TArray<FGridSlot> Grid; const TArray<TSharedPtr<FJsonValue>>* G; if (!J.TryGetArrayField(TEXT("grid"), G)) return Grid;
+            for (const auto& V : *G) { const TSharedPtr<FJsonObject>* O; if (!V->TryGetObject(O) || Grid.Num() >= MaxSeats) continue; FGridSlot& S = Grid.AddDefaulted_GetRef(); (*O)->TryGetNumberField(TEXT("seat"), S.Seat); (*O)->TryGetNumberField(TEXT("racer"), S.Racer); S.Racer = Racer(S.Racer); (*O)->TryGetStringField(TEXT("name"), S.Name); S.Name = Tidy(S.Name); }
+            return Grid;
+        }
+        /** Somebody took over a computer rival. The kart stays where it is and gets their face and name; the room's next message says when they drive it. */
+        void Enter(const FJsonObject& J)
+        {
+            const TArray<FGridSlot> Grid = Drawn(J); if (Grid.Num() != N.Slots.Num()) return;
+            for (int32 I = 0; I < Grid.Num(); ++I) if (Grid[I].Seat != N.Slots[I].Seat) { N.Slots[I] = Grid[I]; N.Mode.Seat(I, Grid[I]); if (AutoRoom.Len()) N.Mode.Note(FString::Printf(TEXT("RACE_ENTERED kart=%d seat=%d at %.1f"), I, Grid[I].Seat, RaceTimeNow())); }
+        }
         void Start(const FJsonObject& J)
         {
             double R = -1, A = 0, Seed = 0; J.TryGetNumberField(TEXT("race"), R); J.TryGetNumberField(TEXT("at"), A); J.TryGetNumberField(TEXT("seed"), Seed); At = A;
-            if (int32(R) == Race && bStarted) return; const TArray<TSharedPtr<FJsonValue>>* G; if (!J.TryGetArrayField(TEXT("grid"), G) || !G->Num()) return;
-            TArray<FGridSlot> Grid; bool bIn = false;
-            for (const auto& V : *G) { const TSharedPtr<FJsonObject>* O; if (!V->TryGetObject(O) || Grid.Num() >= MaxSeats) continue; FGridSlot& S = Grid.AddDefaulted_GetRef(); (*O)->TryGetNumberField(TEXT("seat"), S.Seat); (*O)->TryGetNumberField(TEXT("racer"), S.Racer); S.Racer = Racer(S.Racer); (*O)->TryGetStringField(TEXT("name"), S.Name); S.Name = Tidy(S.Name); bIn |= S.Seat == N.Here.You; }
-            if (!bIn) return;
+            if (int32(R) == Race && bStarted) return; TArray<FGridSlot> Grid = Drawn(J);
+            if (!Grid.ContainsByPredicate([this](const FGridSlot& S) { return S.Seat == N.Here.You; })) return;
             Race = int32(R); bStarted = true; N.Slots = MoveTemp(Grid); Puppets.Reset(); Puppets.SetNum(N.Slots.Num()); NextSend = 0; N.Now = EOnline::Racing; N.Here.bRaceOn = false;
             FRaceSetup S = Rules(J, N.Mode.Setup); for (const auto& X : N.Slots) if (X.Seat == N.Here.You) S.Racer = X.Racer; const int32 Field = S.Field; S.Field = N.Slots.Num();
             N.Mode.Balagan->Seed = int32(Seed); N.Mode.Begin(S); N.Mode.Setup.Field = Field; Owners();
@@ -233,7 +244,8 @@ namespace Race
     void FNet::Quick()
     {
         if (Online() || !Ready(Do->Base)) return; Now = EOnline::Joining; Why.Reset(); Here = {}; const int32 Mine = ++Do->Turn;
-        Page::NewRoom(Do->Base + TEXT("/api/rooms/quick"), [this, Mine](int32 Code) { if (Mine == Do->Turn && Now == EOnline::Joining) Do->Answer(Code); });
+        // If nobody is there yet, the room is made the way this player set up the menu.
+        const FRaceSetup& S = Mode.Setup; Page::NewRoom(Do->Base + FString::Printf(TEXT("/api/rooms/quick?enter=1&course=%d&balagan=%d&sunset=%d&level=%d"), S.Course, int32(S.bBalagan), int32(S.bSunset), S.Level), [this, Mine](int32 Code) { if (Mine == Do->Turn && Now == EOnline::Joining) Do->Answer(Code); });
     }
     void FNet::Create()
     {

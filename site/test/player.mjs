@@ -22,14 +22,14 @@ export function item(race, kart) {
 
 export class Player {
   log = []; bin = []; closed = 0; room = null; start = null; over = null;
-  constructor(site, code, { id = newId(), racer = 0, name = "", v = 1, headers = {} } = {}) {
+  constructor(site, code, { id = newId(), racer = 0, name = "", v = 1, enter = false, headers = {} } = {}) {
     this.id = id;
-    this.ws = new WebSocket(`${site.replace(/^http/, "ws")}/api/rooms/${code}/ws?v=${v}&id=${id}&racer=${racer}&name=${encodeURIComponent(name)}`, { headers });
+    this.ws = new WebSocket(`${site.replace(/^http/, "ws")}/api/rooms/${code}/ws?v=${v}&id=${id}&racer=${racer}&name=${encodeURIComponent(name)}${enter ? "&enter=1" : ""}`, { headers });
     this.ws.binaryType = "arraybuffer";
     this.ws.addEventListener("message", (e) => {
       if (typeof e.data !== "string") { const b = Buffer.from(e.data); this.log.push(b); this.bin.push(b); this.onbin?.(b); return; }
       const m = JSON.parse(e.data); this.log.push(m);
-      if (m.t === "room") this.room = m; else if (m.t === "start") { this.start = m; this.over = null; } else if (m.t === "over") this.over = m;
+      if (m.t === "room") this.room = m; else if (m.t === "start") { this.start = m; this.over = null; } else if (m.t === "grid" && this.start?.race === m.race) this.start = { ...this.start, grid: m.grid }; else if (m.t === "over") this.over = m;
       this.ontext?.(m);
     });
     this.ws.addEventListener("close", (e) => { this.closed = e.code; clearInterval(this.beat); });

@@ -56,7 +56,7 @@ void SRaceHud::Act(int32 R, int32 C)
     if (K >= Friends) { ActRoom(K, R, C); return; }
     if (K == 1)
     {
-        if (R == 5) { Mode->Begin(S); return; } if (R == 6) { Ask(EAsk::Quick); return; } if (R == 7) { bFriends = true; Code.Reset(); Hint.Reset(); return; } if (R == 8) { FPlatformMisc::RequestExit(false); return; } if (C < 0) { Turn(1); return; }
+        if (R == 5) { Ask(EAsk::Quick); return; } if (R == 6) { Mode->Begin(S); return; } if (R == 7) { bFriends = true; Code.Reset(); Hint.Reset(); return; } if (R == 8) { FPlatformMisc::RequestExit(false); return; } if (C < 0) { Turn(1); return; }
         const bool Look = (R == 0 && S.Course != C) || (R == 2 && S.Racer != C) || (R == 3 && S.bSunset != (C == 1));
         if (R == 0) S.Course = C; if (R == 1) S.bBalagan = C == 0; if (R == 2) S.Racer = C; if (R == 3) S.bSunset = C == 1; if (R == 4) S.Level = C; if (Look) Refresh();
     }
@@ -82,7 +82,9 @@ void SRaceHud::Tick(const FGeometry& Geo, const double Now, const float Dt)
     const int32 S = Screen(); if (S != Was) { if (S == Table) bAgain = false; Was = S; Since = 0; Row = First(S); Hot.Reset(); }
     TickRoom(Dt, S); if (!Mode || Screen() != S) return;
     SetVisibility(S && S != Picture ? EVisibility::Visible : EVisibility::HitTestInvisible);
-    auto* PC = Mode->GetWorld()->GetFirstPlayerController(); if (!PC) return; const bool Pointer = S && S != Picture; if (PC->bShowMouseCursor != Pointer) PC->bShowMouseCursor = Pointer;
+    auto* PC = Mode->GetWorld()->GetFirstPlayerController(); if (!PC) return; // While driving, the pointer is there for a moment whenever the mouse is moved, so that nobody has to look for it.
+    const FVector2D Mouse = FSlateApplication::Get().GetCursorPos(); if (FVector2D::DistSquared(Mouse, MouseWas) > 4) { MouseWas = Mouse; MouseLeft = 1.5f; } else MouseLeft = FMath::Max(0.f, MouseLeft - Dt);
+    const bool Pointer = S != Picture && (S || MouseLeft > 0); if (PC->bShowMouseCursor != Pointer) { PC->bShowMouseCursor = Pointer; FSlateApplication::Get().QueryCursor(); }   // asked at once: by itself Slate only looks when the mouse moves
     // The screen can be drawn twice in one frame, and a key press must count once.
     const bool bFresh = Read != GFrameCounter; Read = GFrameCounter;
     auto Hit = [PC, bFresh](std::initializer_list<FKey> K) { if (!bFresh) return false; for (const FKey& X : K) if (PC->WasInputKeyJustPressed(X)) return true; return false; };
@@ -157,7 +159,7 @@ void SRaceHud::Tick(const FGeometry& Geo, const double Now, const float Dt)
     if (V || H) UE_LOG(LogTemp, Display, TEXT("RACE_MENU screen=%d row=%d down=%d right=%d"), S, Row, V, H);
     if (S == MainMenu)
     {
-        // Two rows of buttons under the choices: Start Race, then the ones beside each other. Row 9, the switch, lies above them.
+        // Two rows of buttons under the choices: Race Online, then the ones beside each other. Row 9, the switch, lies above them.
         const int32 N = PLATFORM_WASM ? 2 : 3; if (V) { static const int32 Down[] = {0, 1, 2, 3, 4, 9, 5, 6}; int32 At = 0; while (At < 7 && Down[At] != Row) ++At; do At = (At + V + 8) % 8; while (Down[At] == 3 && Dusk()); Row = Down[At]; Mode->Audio->Flat(TEXT("Tick"), .5f); } if (H) { if (Row >= 6 && Row < 9) { Row = 6 + (Row - 6 + H + N) % N; Mode->Audio->Flat(TEXT("Tick"), .5f); } else Turn(H); }
     }
     else if (S >= Friends) { if (V || H) { if (H && S == Lobby && Row >= 4 && Row <= 8) Turn(H); else { Row = Beside(H, V); Mode->Audio->Flat(TEXT("Tick"), .5f); } } }
@@ -219,9 +221,9 @@ void SRaceHud::Menu(FPage& P) const
     Y += Lines * (W + 10) + 32; if (Dusk()) NoLight(P, X, Y, 530, 56, 25); else { Label(TEXT("Light"), 3); Choices(P, X + 150, Y, 530, 56, 25, 3, {LightName[0], LightName[1]}, S.bSunset); } Y += 64; Label(TEXT("Rivals"), 4); Choices(P, X + 150, Y, 530, 56, 25, 4, {LevelName[0], LevelName[1], LevelName[2]}, S.Level); Y += 72;
     P.Text(TEXT("Cool and Quiet"), X, Y - 14, 24, Row == 9 ? Sun : Sand, true); P.Text(TEXT("Less heat, simpler picture"), X, Y + 15, 22, Fade(Sand, .72f), false);
     Toggle(P, X + 584, Y - 25, 96, 50, Mode->Cool(), Fade(Deep, .85f)); if (Row == 9) P.Ring(X + 579, Y - 30, 106, 60, Sun, 30, 4); Zone(P, X, Y - 32, 680, 64, 9); Y += 48;
-    // Alone, with whoever is online, or with friends.
-    Button(P, X, Y, 680, 84, 5, Mode->Soon ? TEXT("Loading the Track") : TEXT("Start Race"), 42, Coral, Dark); Y += 98; const float Bw = PLATFORM_WASM ? 332 : 276;
-    Button(P, X, Y, Bw, 76, 6, TEXT("Quick Race"), 34, Sun, Dark); Button(P, X + Bw + 16, Y, Bw, 76, 7, TEXT("Race Friends"), 34, Lagoon, Ink); if (!PLATFORM_WASM) Button(P, X + 584, Y, 96, 76, 8, TEXT("Quit"), 24, Fade(Deep, .85f), Sand);
+    // With whoever is online, alone, or with friends.
+    Button(P, X, Y, 680, 84, 5, TEXT("Race Online"), 42, Coral, Dark); Y += 98; const float Bw = PLATFORM_WASM ? 332 : 276;
+    Button(P, X, Y, Bw, 76, 6, Mode->Soon ? TEXT("Loading Track") : TEXT("Race Solo"), 34, Sun, Dark); Button(P, X + Bw + 16, Y, Bw, 76, 7, TEXT("Race Friends"), 34, Lagoon, Ink); if (!PLATFORM_WASM) Button(P, X + 584, Y, 96, 76, 8, TEXT("Quit"), 24, Fade(Deep, .85f), Sand);
     if (const int32 On = Counter::Now(); On > 1) { const FString Tx = FString::Printf(TEXT("%s Playing Now"), *FText::AsNumber(On).ToString()); const float Wd = P.Wide(Tx, 28, true) + 86; P.Box(1864 - Wd, 48, Wd, 58, Fade(Ink, .80f), 29); ++P.L; P.Box(1864 - Wd + 26, 70, 14, 14, Lagoon, 7); P.Text(Tx, 1836, 77, 28, Sand, true, 1); }
     // Who and where, beside the kart.
     const auto& R = Racers()[S.Racer]; const auto& C = Mode->Course(); const float Rx = 1824; const FString Said = FString::Printf(TEXT("\u201C%s\u201D"), R.Line);

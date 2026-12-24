@@ -13,7 +13,7 @@ class TAYELETRACER_API ANaNach : public AActor
 {
     GENERATED_BODY()
 public:
-    bool Talking() const { return Said > 0; }   // words are across the top of the screen
+    bool Talking() const;   // words are across the top of the screen
     ANaNach();
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type Why) override;
@@ -50,6 +50,8 @@ private:
     void Print(UInstancedStaticMeshComponent* C, int32 I, FName Name, const FTransform& T, const FLinearColor& Tint = FLinearColor::White, float Glow = 0);
     void Spray(FName Name, const FVector& P, const FVector& Out, float Width);
     FName Station() const;
+    /** The words the crowd sings just now, when the song is on in the player's own kart. */
+    const TCHAR* Singing() const;
     float Beat() const { return float((FPlatformTime::Seconds() - SongAt) * 140. / 60.); }
 
     UPROPERTY() TObjectPtr<ARaceMode> Mode;

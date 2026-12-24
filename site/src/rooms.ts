@@ -26,6 +26,12 @@ function shut(why: number) {
   return new Response(null, { status: 101, webSocket: theirs });
 }
 
+/** What the player had chosen in the menu. The room checks the numbers. */
+function like(q: URLSearchParams) {
+  const n = (k: string) => (/^\d$/.test(q.get(k) ?? "") ? Number(q.get(k)) : undefined), yes = (k: string) => (n(k) === undefined ? undefined : n(k) === 1);
+  return { course: n("course"), balagan: yes("balagan"), sunset: yes("sunset"), level: n("level") };
+}
+
 /** Whether a room is there, for the invite link. */
 export async function look(code: string, request: Request, env: Env) {
   if (env.ROOMS !== "on") return null;
@@ -45,7 +51,7 @@ export async function rooms(request: Request, env: Env, path: string) {
     const b = (await request.json().catch(() => null)) as { v?: unknown; quicker?: Quicker } | null;
     if (typeof b?.v !== "number") return json({ error: "Bad request" }, 400);
     if (b.v !== Version) return no(Refused.old);
-    const made = path === "/api/rooms" ? await lobby(env).open(who, local(env) ? b.quicker : undefined) : await lobby(env).quick(who);
+    const made = path === "/api/rooms" ? await lobby(env).open(who, local(env) ? b.quicker : undefined) : await lobby(env).quick(who, url.searchParams.get("enter") === "1", like(url.searchParams), local(env) ? b.quicker : undefined);
     return typeof made === "string" ? json({ code: made }) : no(made);
   }
   if (!code) return json({ error: "Not found" }, 404);

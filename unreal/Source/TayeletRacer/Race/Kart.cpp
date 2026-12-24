@@ -102,8 +102,8 @@ void AKart::Seat()
         // Two-link solve from the hip to the pedal: knees rise and splay around the tank.
         const FVector Thigh = Ref(L(TEXT("thigh"))).GetLocation();
         const double A = (Ref(L(TEXT("calf"))).GetLocation() - Thigh).Size(), B = (Ref(L(TEXT("foot"))).GetLocation() - Ref(L(TEXT("calf"))).GetLocation()).Size();
-        const double Far = FMath::Min(84., SeatAt.X + (A + B) * .93);                    // short legs, closer pedals
-        const FVector Pedal = Hip + Yaw.UnrotateVector(FVector(Far, SeatAt.Y - Sign * 15., 15.) - SeatAt);
+        const double Stretch = FMath::Min(84., SeatAt.X + (A + B) * .93);                    // short legs, closer pedals
+        const FVector Pedal = Hip + Yaw.UnrotateVector(FVector(Stretch, SeatAt.Y - Sign * 15., 15.) - SeatAt);
         const FVector To = (Pedal - Thigh).GetSafeNormal(); const double D = FMath::Clamp((Pedal - Thigh).Size(), FMath::Abs(A - B) + 1., A + B - .5);
         const double Al = (A * A - B * B + D * D) / (2 * D);
         const FVector Bend = FVector::VectorPlaneProject(FVector(Sign * .42, .1, 1), To).GetSafeNormal();

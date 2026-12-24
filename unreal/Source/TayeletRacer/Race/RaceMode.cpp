@@ -61,6 +61,8 @@ void ARaceMode::StartPlay()
     World3D = W->SpawnActor<ARaceEnvironment>(); Effects = W->SpawnActor<ARaceEffects>(); Balagan = W->SpawnActor<ABalagan>(); Audio = W->SpawnActor<ARaceSound>(); NaNach = W->SpawnActor<ANaNach>(); Traffic = W->SpawnActor<ARaceTraffic>(); Traffic->Load();
     Camera = W->SpawnActor<ACameraActor>(); Camera->GetCameraComponent()->bConstrainAspectRatio = false; Camera->GetCameraComponent()->PostProcessBlendWeight = 0;
     if (auto* P = W->GetFirstPlayerController()) { P->SetViewTarget(Camera); P->bShowMouseCursor = true; P->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false)); }
+    // Nobody drives with the mouse, so a click never takes hold of it. The input mode above asks for that, and the browser would then lock and hide the pointer, on the menus too.
+    if (auto* V = W->GetGameViewport()) { V->SetMouseCaptureMode(EMouseCaptureMode::NoCapture); V->SetMouseLockMode(EMouseLockMode::DoNotLock); }
     Page::Azerty();   // the browser needs a moment to answer, so it is asked before anybody looks
     if (W->GetGameViewport() && !FParse::Param(FCommandLine::Get(), TEXT("RaceNoHud"))) { SAssignNew(Hud, SRaceHud).Mode(this); W->GetGameViewport()->AddViewportWidgetContent(SNew(SWeakWidget).PossiblyNullContent(Hud), 10); }
     const TCHAR* Line = FCommandLine::Get(); FString Name;
@@ -168,6 +170,13 @@ float ARaceMode::Gap(int32 I) const
     if (!Karts.IsValidIndex(I) || !Order.Num()) return 0; const AKart &K = *Karts[I], &L = *Karts[Order[0]]; if (K.bDone) return K.Finish - L.Finish;
     const int32 At = int32(K.Along / 4.f); return Passed.IsValidIndex(At) && Passed[At] >= 0 ? FMath::Max(0.f, RaceClock - Passed[At]) : 0.f;
 }
+float ARaceMode::Skill(int32 Racer) const { return Racers()[Racer].Skill * (Setup.Level == 0 ? .86f : Setup.Level == 1 ? .945f : 1.f); }
+void ARaceMode::Seat(int32 I, const FGridSlot& X)
+{
+    if (!Karts.IsValidIndex(I) || I == PlayerAt) return; AKart& K = *Karts[I]; K.Who = X.Seat; K.Handle = X.Name;
+    if (K.Racer != X.Racer) { K.Dress(X.Racer, I + 1); K.Skill = Skill(X.Racer); K.Show(1, .016f); }
+    if (Hud && Phase <= EPhase::Race) Hud->Joined(K);
+}
 void ARaceMode::Begin(const FRaceSetup& S)
 {
     // In the browser the second half of the city may still be on its way. With other people the clock is running already, so there the game stands still for it.
@@ -195,7 +204,7 @@ void ARaceMode::Begin(const FRaceSetup& S)
         const float At = 8.f + From + (Setup.Field - 1 - I) * 3.1f, Side = I & 1 ? 1.35f : -1.35f;
         const FSpot X = C.At(At); FVector P = X.P + X.Right * Side; P = Ground(P);
         K->Sim.Place(P, FMath::Atan2(X.Dir.Y, X.Dir.X)); K->Along = K->Best = At; K->Side = Side; K->Phase = I * 1.7f;
-        K->Skill = Racers()[K->Racer].Skill * (Setup.Level == 0 ? .86f : Setup.Level == 1 ? .945f : 1.f);
+        K->Skill = Skill(K->Racer);
         K->Sim.T.Assist = K->bPlayer ? .55f : .75f; K->Show(1, .016f);
     }
     bStaged = false; Phase = EPhase::Grid; PhaseTime = RaceClock = Pile = 0; Hands = {}; bPaused = false; bCut = true; Watching = -1; View = EView::Chase; Fall = 0; FrameMs.Reset(); GpuMs.Reset(); Scale = 0;
