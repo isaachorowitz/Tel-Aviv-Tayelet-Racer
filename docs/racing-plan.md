@@ -1,6 +1,6 @@
 # Tayelet Racer | December 24, 2026
 
-Starting revision 5716925, browser and Mac 1.3.0. Local development only. Preserve the original four courses, Hebrew, both race modes, private links, keyboard layouts, controller labels and Show Controls preference. Target a quick first finish and another attempt tomorrow. The first in-house campaign promotes baba. There are no paid placements or player charges.
+Starting revision 5716925, browser and Mac 1.3.0. Released as 1.4.0 on December 25, 2026. Preserve the original four courses, Hebrew, both race modes, private links, keyboard layouts, controller labels and Show Controls preference. Target a quick first finish and another attempt tomorrow. The first in-house campaign promotes baba. There are no paid placements or player charges.
 
 ## Tel Aviv vs Jerusalem
 

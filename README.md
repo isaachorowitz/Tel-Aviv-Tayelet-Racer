@@ -123,7 +123,7 @@ Set `PLAY` back to the earlier folder and deploy to undo a release. An empty `PL
 
 `CONFIG=Shipping scripts/web/build.sh stage` refreshes code and the page. Both BC and ASTC texture sets use the same executable. The loader selects the supported set and checks WebGPU and memory on the device. Visitors without WebGPU can share a link. The optional `MOBILE_TEXTURES=0` build is for local desktop testing only.
 
-The development build uses [room protocol 2](docs/multiplayer.md). Release the Worker, browser files and Mac download together under a new version. Keep the existing public folder intact. See the [design and measurement plan](docs/racing-plan.md) and [player requests](docs/player-requests.md).
+The game uses [room protocol 2](docs/multiplayer.md) since version 1.4.0. Release the Worker, browser files and Mac download together under a new version. Keep the existing public folder intact. See the [design and measurement plan](docs/racing-plan.md) and [player requests](docs/player-requests.md).
 
 The browser tests run in hidden Chrome. Set `PW` to a `playwright-core` folder first, and give each one a folder for its pictures and log:
 
