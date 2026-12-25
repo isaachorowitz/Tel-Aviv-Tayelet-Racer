@@ -7,11 +7,12 @@
 
 class UStaticMeshComponent; class UInstancedStaticMeshComponent; class UStaticMesh; class ARaceMode; class AKart;
 
-enum class EItem : uint8 { Hummus, Falafel, Matkot, Limonana, Krembo, Kafkaf, Schug, Chickpeas, Watermelon, Ticket, Scooter, Count };
+enum class EItem : uint8 { Hummus, Falafel, Matkot, Limonana, Krembo, Kafkaf, Schug, Chickpeas, Watermelon, Ticket, Scooter, Hookah, Smoke, Shoko, Arak,
+    Bamba, Bourekas, Amba, Inspector, Pipe, Pigeons, Taxi, Count };
 namespace Race { struct FItemText { const TCHAR* Name; const TCHAR* Hebrew; const TCHAR* What; const TCHAR* Icon; }; const FItemText& ItemText(int32 I); }
 
 /**
- * The beach food fight: coolers and chickpeas to drive through and eleven things to do with what is inside.
+ * The beach food fight: coolers and chickpeas to drive through and twenty-two things to do with what is inside.
  * Whoever owns a kart decides what happens to it, writes that down as an FItemEvent and tells the others. The same functions then show it here and there:
  * Spawn for something used, Land for a hit, Open for a cooler, Gather for chickpeas. Heard only has to pick the right one.
  */
@@ -49,7 +50,13 @@ private:
     /** Flies through the air to one kart and always arrives. Its part number is that kart. */
     struct FLob { EItem Kind; uint16 Id; int32 Owner, Target; float Time, Age = 0; FVector From; UStaticMeshComponent* C = nullptr; };
     struct FTally { int32 Uses = 0, Hits = 0, Popped = 0, Shrugged = 0; };
-    struct FHand { int32 Run = -1; uint8 Mask = 0; bool bTurbo = false, bSpun = false; float Since = 0, Combo = 0, Cough = 0, Wet = 0, Was = 0, Ate = 0; int32 Had = 0; int32 Streak = 0; int32 Spill = 0; float NextSpill = 0; };
+    struct FHand
+    {
+        int32 Run = -1; uint8 Mask = 0; bool bTurbo = false, bSpun = false;
+        float Since = 0, Combo = 0, Cough = 0, Wet = 0, Was = 0, Ate = 0;
+        int32 Had = 0, Streak = 0, Spill = 0; float NextSpill = 0;
+        float Crunch = 0, Clamp = 0, Flock = 0, Drag = 0;
+    };
 
     const TArray<TObjectPtr<AKart>>& All() const;
     bool Own(const AKart& K) const;
@@ -81,6 +88,7 @@ private:
     int32 Index(const AKart& K) const;
     TArray<FBox> Boxes; TArray<FSlick> Slicks; TArray<FShot> Shots; TArray<FLob> Lobs; TArray<FHand> Hands; Race::FField Field; TMap<uint16, float> Mine; TArray<uint32> Spent; int32 SpentAt = 0;
     ARaceMode* Mode = nullptr; bool bOn = false, bTold = false; float Clock = 0; FRandomStream Dice{5}; uint16 Made = 0;
+    int32 QuietSteps = 0, QuietEvents = 0;
     FTally Tally[int32(EItem::Count)]; int32 Opened = 0, Eaten = 0, Turbos = 0, Washed = 0, Sent = 0, SentPeak = 0; TArray<float> SentAt;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pool;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Coolers;

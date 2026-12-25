@@ -1,0 +1,27 @@
+plugins {
+    id 'com.android.application' version '9.5.2'
+}
+
+android {
+    namespace 'agency.ziplyne.tayelet'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'agency.ziplyne.tayelet.quick'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs = ['../../site/public/quick']
+            res.srcDirs = ['src/main/res']
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

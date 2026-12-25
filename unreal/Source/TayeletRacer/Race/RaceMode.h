@@ -5,6 +5,8 @@
 #include "Kart.h"
 #include "Net.h"
 #include "Hands.h"
+#include "RacePassport.h"
+#include "Festival.h"
 #include "RaceMode.generated.h"
 
 class ACameraActor; class UCameraComponent; class ARaceEnvironment; class ARaceEffects; class ABalagan; class ANaNach; class ARaceSound; class ARaceTraffic; class SRaceHud;
@@ -54,6 +56,37 @@ public:
     void Say(const FString& Big, const FString& Small, float For, FLinearColor C = FLinearColor::White);
 
     TArray<Race::FCourse> Courses; Race::FSurfaceMap Surface;
+    Race::FPassport Passport;
+    Race::FFestival Tourney;
+    FString ClubToken, ClubShare, ClubStatus, ClubRun, ClubOffice, ClubChallenge;
+    int32 ClubCourse=-1, ClubRacer=0, ClubXP=0;
+    bool bClubItems=false, bClubBusy=false, bClubStarted=false;
+    TArray<Race::FTracePoint> ClubLine;
+    void InitClub();
+    void LinkClub();
+    void OpenChallenge();
+    void LoadChallenge(const FString& Id);
+    void ClubStart();
+    void ClubFinish(AKart& K);
+    void ShareTime();
+    bool bTestCup=false, bTestReplay=false;
+    void BeginCup();
+    void AdvanceCup();
+    void FestivalStep(float Dt);
+    void FestivalFinish(AKart& Kart);
+    void Replay();
+    void WatchReplay(float Dt);
+    void DrawProps();
+    void BuildBoards();
+    void UpdateBoards();
+    TArray<TWeakObjectPtr<class UProceduralMeshComponent>> Boards;
+    void ClearProps();
+    UPROPERTY() TArray<TObjectPtr<AActor>> Props;
+    UPROPERTY() TObjectPtr<AKart> PaceKart;
+    UPROPERTY() TArray<TObjectPtr<AKart>> Commuters;
+    Race::FBypass Bypass;
+    int32 TouchMask = 0;
+    bool bTouch = false, bRecordEligible = false;
     FRaceSetup Setup; TOptional<FRaceSetup> Soon;   // a race asked for before the whole city was here: it starts by itself
     EPhase Phase = EPhase::Menu; EView View = EView::Chase;
     UPROPERTY() TArray<TObjectPtr<AKart>> Karts;
@@ -87,9 +120,16 @@ protected:
     void Contacts(float Dt);
     void Standings();
     void Film(float Dt);
+    void Showroom(const AKart& K);
     void ReadPad(float Dt);
     void Play(const FString& File);
     void Harness(float Dt);
+#if WITH_EDITOR
+    bool Reel();
+    float ReelFrom=0;
+    int32 ReelCamera=0;
+    void FilmReel(AKart& K, float Dt);
+#endif
     bool Turn(float Dt);
     void Marks(AKart& K, float Dt);
     void ShowCourse();

@@ -5,7 +5,7 @@ import { Player, newId, state, wait } from "./player.mjs";
 const site = process.env.SITE ?? "http://127.0.0.1:8799";
 
 test("a full race loses nothing", async (t) => {
-  const headers = { "X-Test-Address": newId() }, { code } = await fetch(`${site}/api/rooms`, { method: "POST", headers, body: JSON.stringify({ v: 1, quicker: { lead: 200 } }) }).then((r) => r.json());
+  const headers = { "X-Test-Address": newId() }, { code } = await fetch(`${site}/api/rooms`, { method: "POST", headers, body: JSON.stringify({ v: 2, quicker: { lead: 200 } }) }).then((r) => r.json());
   const all = []; for (let i = 0; i < 8; ++i) all.push(await new Player(site, code, { racer: i, headers }).until("arrival", (p) => p.room));
   all[0].say({ t: "go" }); await Promise.all(all.map((p) => p.until("start", () => p.start))); await wait(300);
   const sent = new Map(), late = []; let got = 0;

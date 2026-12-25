@@ -128,5 +128,13 @@ void ARaceEnvironment::Sort() const
 void ARaceEnvironment::Tick(float Dt)
 {
     Super::Tick(Dt); Clock += Dt; if (bRest) Bring();
+    if (USceneComponent* Flag=RooftopBanner.Get())
+        Flag->SetRelativeRotation(FRotator(0,6.*FMath::Sin(Clock*1.7f)+2.*FMath::Sin(Clock*3.17f),0));
+    for (int32 I=0;I<PrayerRows.Num();++I)
+        if (USceneComponent* Row=PrayerRows[I].Get())
+        {
+            const float Phase=Clock*(1.59f+(I%5)*.16f)+I*2.4f;
+            Row->SetRelativeRotation(FRotator(-6.f-4.1f*FMath::Sin(Phase),0,0));
+        }
     if (Climate) { Climate->SetScalarParameterValue(TEXT("Clock"), Clock); Climate->SetScalarParameterValue(TEXT("SignalTime"), Clock); }
 }

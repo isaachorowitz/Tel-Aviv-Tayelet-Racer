@@ -12,7 +12,12 @@ A=lambda: u.get_editor_subsystem(u.EditorActorSubsystem)
 def meshes(a): return [m for m in a.get_components_by_class(u.StaticMeshComponent) if m.get_editor_property('static_mesh')]
 # What the menu itself loads by name (Kart.cpp, Effects.cpp, RaceSound.cpp, RaceEnvironment.cpp). Anything missing here still works: it is read early, in pieces.
 KART=['/Game/Race/Kart/'+n for n in ('KartBody','KartBumper','KartHelm','KartTireF','KartTireR','Topper_Savta')]
-BY_NAME=['/Game/Race/Cast/Savta/SK_Savta','/Game/Race/Sky/HDRI_Day','/Game/Race/Sky/M_Sky_Day','/Game/City/Materials/MPC_City']+KART+['/Game/Race/Materials/'+n for n in ('M_Puff','M_Skid','M_Prop')]+['/Game/Race/Items/Item_'+n for n in ('Hummus','Scooter','Ticket','Chickpea')]+['/Game/Race/Audio/'+n for n in ('Skid','Wind','Sea','Crowd','Rumble','Engine_Idle','Engine_Low','Engine_Mid','Engine_High','Music_Menu')]
+BY_NAME=['/Game/Race/Cast/Savta/SK_Savta','/Game/Race/Sky/HDRI_Day','/Game/Race/Sky/M_Sky_Day','/Game/City/Materials/MPC_City']+KART+['/Game/Race/Materials/'+n for n in ('M_Puff','M_Skid','M_Prop','M_Building','M_Road','M_PromTrack','M_Pool')]+['/Game/Race/Items/Item_'+n for n in ('Hummus','Scooter','Ticket','Chickpea')]+['/Game/Race/Audio/'+n for n in ('Skid','Wind','Sea','Crowd','Rumble','Engine_Idle','Engine_Low','Engine_Mid','Engine_High','Music_Menu')]
+# RaceSound starts these before the rest of the city is mounted.
+BY_NAME += ['/Game/Race/Audio/' + n for n in (
+    'Motor_Idle','Motor_Low','Motor_Mid','Motor_High','Tarmac','Scrub',
+    'Surf','Alley','Boulevard','DryWind',
+)]
 O=u.AssetRegistryDependencyOptions(include_soft_package_references=False,include_hard_package_references=True,include_searchable_names=False,include_soft_management_references=False,include_hard_management_references=False)
 def closure(want):
     want=list(want);seen=set(want)

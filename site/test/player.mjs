@@ -5,24 +5,25 @@ export const newId = () => randomBytes(16).toString("hex");
 
 /** A state message. Each kart: { k, x, y, z, yaw, v } in metres, radians and metres a second. */
 export function state(race, ms, karts) {
-  const b = Buffer.alloc(12 + 36 * karts.length);
+  const b = Buffer.alloc(12 + 40 * karts.length);
   b[0] = 1; b[1] = race & 255; b.writeInt32LE(Math.round(ms), 4); b[8] = karts.length;
   karts.forEach((c, i) => {
-    const o = 12 + 36 * i, yaw = c.yaw ?? 0, v = c.v ?? 0;
-    b[o] = c.k; b[o + 1] = v > 0 ? 1 : 0; b.writeInt8(-1, o + 3);
+    const o = 12 + 40 * i, yaw = c.yaw ?? 0, v = c.v ?? 0;
+    b[o] = c.k; b[o + 1] = v > 0 ? 1 : 0; b.writeInt8(c.item ?? -1, o + 3);
+    b.set([c.smoke ?? 0, c.arak ?? 0, c.ride ?? 0, c.mercy ?? 0], o + 36);
     [c.x ?? 0, c.y ?? 0, c.z ?? 0].forEach((m, j) => b.writeInt32LE(Math.round(m * 1000), o + 4 + 4 * j));
     [0, 0, Math.sin(yaw / 2), Math.cos(yaw / 2)].forEach((q, j) => b.writeInt16LE(Math.round(q * 32767), o + 16 + 2 * j));
     [v * Math.cos(yaw), v * Math.sin(yaw), 0].forEach((m, j) => b.writeInt16LE(Math.round(m * 100), o + 24 + 2 * j));
   });
   return b;
 }
-export function item(race, kart) {
-  const b = Buffer.alloc(32); b[0] = 2; b[1] = race & 255; b[5] = kart; return b;
+export function item(race, kart, index = 0) {
+  const b = Buffer.alloc(32); b[0] = 2; b[1] = race & 255; b[5] = kart; b[6] = 255; b[7] = index; b[10] = 255; return b;
 }
 
 export class Player {
   log = []; bin = []; closed = 0; room = null; start = null; over = null;
-  constructor(site, code, { id = newId(), racer = 0, name = "", v = 1, enter = false, headers = {} } = {}) {
+  constructor(site, code, { id = newId(), racer = 0, name = "", v = 2, enter = false, headers = {} } = {}) {
     this.id = id;
     this.ws = new WebSocket(`${site.replace(/^http/, "ws")}/api/rooms/${code}/ws?v=${v}&id=${id}&racer=${racer}&name=${encodeURIComponent(name)}${enter ? "&enter=1" : ""}`, { headers });
     this.ws.binaryType = "arraybuffer";

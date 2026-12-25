@@ -2,6 +2,7 @@
 #include "Hands.h"
 #include "RaceHudPage.h"
 #include "Balagan.h"
+#include "BonusArt.h"
 #include "NaNach.h"
 #include "Counter.h"
 #include "Brushes/SlateImageBrush.h"
@@ -11,6 +12,7 @@
 #include "HAL/PlatformProcess.h"
 #include "ImageUtils.h"
 #include "Page.h"
+#include "RideIcons.h"
 #include "Misc/FileHelper.h"
 #include "Engine/GameViewportClient.h"
 #include "RaceMode.h"
@@ -26,15 +28,16 @@ const FSlateBrush* SRaceHud::Pic(const FString& Name) const
     TSharedPtr<FSlateBrush> B; if (UTexture2D* T = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir() / TEXT("Survey/UI") / (Name + TEXT(".png")))) { T->AddToRoot(); B = MakeShared<FSlateImageBrush>(T, FVector2f(T->GetSizeX(), T->GetSizeY())); }
     Pics.Add(Name, B); return B.Get();
 }
+const FSlateBrush* SRaceHud::Portrait(int32 R) const { return R < 9 || Cabinet::Has(R) ? Pic(FString(TEXT("Face_")) + Racers()[R].Id) : nullptr; }
 void SRaceHud::Construct(const FArguments& A) { Mode = A._Mode; bHints = !FPaths::FileExists(FPaths::ProjectSavedDir() / TEXT("nohints.txt")); SetCanTick(true); SetVisibility(EVisibility::Visible); }
 int32 SRaceHud::Screen() const
 {
-    if (!Mode) return Racing; const EOnline L = Link(); const bool bMenu = Mode->Phase == EPhase::Menu;
+    if (!Mode || Mode->Tourney.ReplayTime>=0) return Racing; const EOnline L = Link(); const bool bMenu = Mode->Phase == EPhase::Menu;
     if (L == EOnline::Lost) return Trouble; if (L == EOnline::Joining) return Joining; if (L == EOnline::Lobby || (bMenu && L != EOnline::Off)) return Lobby;
     // Over the line with the pause card still up: the results come first.
     return bMenu ? (bFriends ? Friends : MainMenu) : Mode->Paused() && Mode->Phase != EPhase::Done ? Paused : Mode->Phase == EPhase::Done && Mode->PhaseTime > 2.4f ? (bCard ? Picture : Table) : Racing;
 }
-int32 SRaceHud::Rows() const { const int32 S = Screen(); return S == Paused ? 7 : S == Table ? 3 : 1; }
+int32 SRaceHud::Rows() const { const int32 S = Screen(); return S == Paused ? 7 : S == Table ? (Online() ? 3 : 5) : 1; }
 bool SRaceHud::Dusk() const { return Mode->Courses.IsValidIndex(Mode->Setup.Course) && Mode->Courses[Mode->Setup.Course].Id == TEXT("uman"); }
 void SRaceHud::NoLight(FPage& P, float X, float Y, float W, float H, float Px) const { P.Text(TEXT("Light"), X, Y, 24, Fade(Sand, .4f), false); P.Box(X + 150, Y - H / 2, W, H, Fade(Deep, .4f), H / 2); ++P.L; P.Text(TEXT("Always Dusk"), X + 150 + W / 2, Y, Px, Fade(Sand, .5f), true, .5f); --P.L; }
 FString SRaceHud::CourseTitle(int32 I) const { return I < UE_ARRAY_COUNT(CourseName) ? FString(CourseName[I]) : Mode->Courses.IsValidIndex(I) ? Mode->Courses[I].Title : FString(); }
@@ -45,6 +48,15 @@ void SRaceHud::Turn(int32 By)
     auto& S = Mode->Setup; const int32 K = Screen(), N = Racers().Num(); Mode->Audio->Flat(TEXT("Tick"), .5f); if (K >= Friends) { TurnRoom(By); return; }
     if (K == 1)
     {
+        if (bGarage)
+        {
+            auto& B=Mode->Passport;
+            int32* Slots[]={&B.Paint,&B.Outfit,&B.Plate};
+            if (Row>=0 && Row<3) *Slots[Row]=(*Slots[Row]+By+B.Unlocked()+1)%(B.Unlocked()+1);
+            else if (Row==3) B.bGhost=!B.bGhost;
+            else return;
+            B.Save(); Refresh(); return;
+        }
         if (Row == 0) S.Course = (S.Course + By + Mode->Courses.Num()) % Mode->Courses.Num(); else if (Row == 1) S.bBalagan = !S.bBalagan; else if (Row == 2) S.Racer = (S.Racer + By + N) % N; else if (Row == 3) { if (Dusk()) return; S.bSunset = !S.bSunset; } else if (Row == 4) S.Level = (S.Level + By + 3) % 3; else { if (Row == 9) Mode->SetCool(!Mode->Cool()); return; }
         if (Row == 0 || Row == 2 || Row == 3) Refresh();
     }
@@ -56,6 +68,14 @@ void SRaceHud::Act(int32 R, int32 C)
     if (K >= Friends) { ActRoom(K, R, C); return; }
     if (K == 1)
     {
+        if (bGarage) {
+            if (R==4) { Mode->LinkClub(); return; }
+            if (R==5) { Mode->OpenChallenge(); return; }
+            if (R==6) { bGarage=false; Row=11; Hot.Reset(); return; }
+            Turn(1); return;
+        }
+        if (R==10) { Mode->BeginCup(); return; }
+        if (R==11) { bGarage=true; Row=0; Hot.Reset(); return; }
         if (R == 5) { Ask(EAsk::Quick); return; } if (R == 6) { Mode->Begin(S); return; } if (R == 7) { bFriends = true; Code.Reset(); Hint.Reset(); return; } if (R == 8) { FPlatformMisc::RequestExit(false); return; } if (C < 0) { Turn(1); return; }
         const bool Look = (R == 0 && S.Course != C) || (R == 2 && S.Racer != C) || (R == 3 && S.bSunset != (C == 1));
         if (R == 0) S.Course = C; if (R == 1) S.bBalagan = C == 0; if (R == 2) S.Racer = C; if (R == 3) S.bSunset = C == 1; if (R == 4) S.Level = C; if (Look) Refresh();
@@ -65,7 +85,10 @@ void SRaceHud::Act(int32 R, int32 C)
         if (R == 0) Mode->Pause(false); if (R == 1 && !Online()) { Mode->Pause(false); Mode->Restart(); } if (R == 4) { Home(); return; } if (R == 5) Mode->SetCool(!Mode->Cool()); if (R == 6) SetHints(!bHints);
         if (C >= 0) { if (R == 2) Mode->Audio->MusicLevel = C * .1f; if (R == 3) Mode->Audio->SoundLevel = C * .1f; }
     }
-    else if (K == Table) { if (R == 0) { if (Online()) bAgain = !bAgain; else Mode->Restart(); } if (R == 1) { bCard = true; CardAt = 0; } if (R == 2) Home(); }
+    else if (K == Table) { if (R == 0) { if (Online()) bAgain = !bAgain; else if (Mode->Tourney.Round>=0) Mode->AdvanceCup(); else Mode->Restart(); }
+        if (!Online() && R==3) Mode->Replay();
+        if (!Online() && R==4) Mode->ShareTime();
+        if (R == 1) { bCard = true; CardAt = 0; } if (R == 2) Home(); }
 }
 void SRaceHud::Tick(const FGeometry& Geo, const double Now, const float Dt)
 {
@@ -148,6 +171,7 @@ void SRaceHud::Tick(const FGeometry& Geo, const double Now, const float Dt)
 #endif
         if (Hit({EKeys::BackSpace, EKeys::Delete, EKeys::Gamepad_FaceButton_Left})) { Number(-1); return; }
     }
+    if (S==MainMenu && bGarage && Hit({EKeys::Escape,EKeys::Gamepad_FaceButton_Right})) { Act(6,-1); return; }
     if (S >= Friends && Hit({EKeys::Escape, EKeys::Gamepad_FaceButton_Right}))
     {
         // Leaving a room takes two presses, the first of which only points at the way out.
@@ -160,13 +184,19 @@ void SRaceHud::Tick(const FGeometry& Geo, const double Now, const float Dt)
     if (V || H) UE_LOG(LogTemp, Display, TEXT("RACE_MENU screen=%d row=%d down=%d right=%d"), S, Row, V, H);
     if (S == MainMenu)
     {
+        if (bGarage) {
+            if (V) Row=(Row+V+7)%7;
+            if (H) Turn(H);
+            if (Hit({EKeys::Enter,EKeys::SpaceBar,EKeys::Gamepad_FaceButton_Bottom})) Act(Row,-1);
+            return;
+        }
         // Two rows of buttons under the choices: Race Online, then the ones beside each other. Row 9, the switch, lies above them.
-        const int32 N = PLATFORM_WASM ? 2 : 3; if (V) { static const int32 Down[] = {0, 1, 2, 3, 4, 9, 5, 6}; int32 At = 0; while (At < 7 && Down[At] != Row) ++At; do At = (At + V + 8) % 8; while (Down[At] == 3 && Dusk()); Row = Down[At]; Mode->Audio->Flat(TEXT("Tick"), .5f); } if (H) { if (Row >= 6 && Row < 9) { Row = 6 + (Row - 6 + H + N) % N; Mode->Audio->Flat(TEXT("Tick"), .5f); } else Turn(H); }
+        const int32 N = PLATFORM_WASM ? 2 : 3; if (V) { static const int32 Down[] = {0, 1, 2, 3, 4, 9, 5, 6, 10, 11}; int32 At = 0; while (At < 9 && Down[At] != Row) ++At; do At = (At + V + 10) % 10; while (Down[At] == 3 && Dusk()); Row = Down[At]; Mode->Audio->Flat(TEXT("Tick"), .5f); } if (H) { if (Row >= 6 && Row < 9) { Row = 6 + (Row - 6 + H + N) % N; Mode->Audio->Flat(TEXT("Tick"), .5f); } else Turn(H); }
     }
     else if (S >= Friends) { if (V || H) { if (H && S == Lobby && Row >= 4 && Row <= 8) Turn(H); else { Row = Beside(H, V); Mode->Audio->Flat(TEXT("Tick"), .5f); } } }
     else
     {
-    if (V && S == Paused) { static const int32 Down[] = {0, 1, 2, 3, 6, 5, 4}; int32 At = 0; while (At < 6 && Down[At] != Row) ++At; do At = (At + V + 7) % 7; while (Down[At] == 1 && Online()); Row = Down[At]; Mode->Audio->Flat(TEXT("Tick"), .5f); } else if (V) { Row = (Row + V + Rows()) % Rows(); Mode->Audio->Flat(TEXT("Tick"), .5f); } if (H) { if (S == Table) { Row = (Row + H + 3) % 3; Mode->Audio->Flat(TEXT("Tick"), .5f); } else Turn(H); }
+    if (V && S == Paused) { static const int32 Down[] = {0, 1, 2, 3, 6, 5, 4}; int32 At = 0; while (At < 6 && Down[At] != Row) ++At; do At = (At + V + 7) % 7; while (Down[At] == 1 && Online()); Row = Down[At]; Mode->Audio->Flat(TEXT("Tick"), .5f); } else if (V) { Row = (Row + V + Rows()) % Rows(); Mode->Audio->Flat(TEXT("Tick"), .5f); } if (H) { if (S == Table) { Row = (Row + H + Rows()) % Rows(); Mode->Audio->Flat(TEXT("Tick"), .5f); } else Turn(H); }
     }
     if (Hit({EKeys::Enter, EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Bottom})) Act(Row, -1);
 }
@@ -180,7 +210,16 @@ int32 SRaceHud::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSla
 {
     if (!Mode || !Mode->Courses.Num()) return Layer; const FVector2f Z = Geo.GetLocalSize(); const float S = FMath::Min(Z.X / 1920.f, Z.Y / 1080.f);
     FPage P{Geo, Out, Layer + 1, S, FVector2f((Z.X - 1920 * S) * .5f, (Z.Y - 1080 * S) * .5f), Z}; Hot.Reset(); Mess(P); Schug(P); Ticket(P); P.L += 4;
-    switch (Screen()) { case Friends: FriendsPage(P); break; case Lobby: LobbyPage(P); break; case Joining: JoiningPage(P); break; case Trouble: TroublePage(P); break; case 1: Menu(P); break; case 2: PauseCard(P); break; case 3: Results(P); break; case 4: if (Mode->bTall) TallCard(P); else Card(P); break; default: Race(P); } return P.L + 8;
+    switch (Screen()) { case Friends: FriendsPage(P); break; case Lobby: LobbyPage(P); break; case Joining: JoiningPage(P); break; case Trouble: TroublePage(P); break; case 1: if (bGarage) Garage(P); else Menu(P); break; case 2: PauseCard(P); break; case 3: Results(P); break; case 4: if (Mode->bTall) TallCard(P); else Card(P); break; default: Race(P); }
+    const FString& Audience = Counter::Audience();
+    if (!Audience.IsEmpty())
+    {
+        P.L += 8;
+        const float W = FMath::Min(720.f, P.Wide(Audience, 24, true) + 40);
+        P.Box(960 - W / 2, 1032, W, 42, Fade(Ink, .94f), 21);
+        ++P.L; P.Fit(Audience, 960, 1053, 24, W - 32, Sand, true, .5f);
+    }
+    return P.L + 8;
 }
 void SRaceHud::Zone(const FPage& P, float X, float Y, float W, float H, int32 R, int32 C) const { const FVector2f A = P.At(X, Y), B = P.At(X + W, Y + H); Hot.Add({FSlateRect(A.X, A.Y, B.X, B.Y), R, C}); }
 void SRaceHud::Button(FPage& P, float X, float Y, float W, float H, int32 R, const FString& T, float Px, const FLinearColor& Fill, const FLinearColor& Letters) const
@@ -190,6 +229,18 @@ void SRaceHud::Button(FPage& P, float X, float Y, float W, float H, int32 R, con
 }
 void SRaceHud::Choices(FPage& P, float X, float Y, float W, float H, float Px, int32 R, const TArray<FString>& Names, int32 On) const
 {
+    if (Names.Num()>4 && Names.IsValidIndex(On))
+    {
+        const float Top=Y-H/2;
+        P.Box(X,Top,W,H,Fade(Deep,.94f),H/2);
+        if (Row==R) P.Ring(X,Top,W,H,Sun,H/2,3);
+        ++P.L;
+        P.Text(TEXT("<"),X+32,Y,Px,Sun,true,.5f);
+        P.Fit(Names[On],X+W/2,Y,Px,W-116,Sand,true,.5f);
+        P.Text(TEXT(">"),X+W-32,Y,Px,Sun,true,.5f);
+        for (int32 I : {0,1}) Zone(P,X+I*W/2,Top,W/2,H,R,(On+Names.Num()+I*2-1)%Names.Num());
+        --P.L; return;
+    }
     // Each choice gets the room its label needs, and the spare width is shared out. A long row of long names gets smaller letters.
     P.Box(X, Y - H / 2, W, H, Fade(Deep, .85f), H / 2); if (Row == R) P.Ring(X, Y - H / 2, W, H, Sun, H / 2, 3); ++P.L; float Sum = 0; for (const FString& N : Names) Sum += P.Wide(N, Px, true); const float Least = W - Names.Num() * 30; if (Sum > Least) { Px *= Least / Sum; Sum = Least; }
     const float Spare = (W - Sum) / Names.Num(); float A = X;
@@ -202,9 +253,43 @@ void SRaceHud::Toggle(FPage& P, float X, float Y, float W, float H, bool bOn, co
 void SRaceHud::Face(FPage& P, float X, float Y, float D, int32 R, float A, bool bPerson) const
 {
     // A person has a ring around the face, a computer rival has none.
-    R = FMath::Clamp(R, 0, Racers().Num() - 1); if (bPerson) P.Box(X - D * .07f, Y - D * .07f, D * 1.14f, D * 1.14f, Fade(Lagoon, A), D * .57f); ++P.L; P.Box(X, Y, D, D, Fade(Racers()[R].Paint, A), D / 2); ++P.L; P.Image(Pic(FString(TEXT("Face_")) + Racers()[R].Id), X + D * .04f, Y + D * .04f, D * .92f, D * .92f, Fade(FLinearColor::White, A)); P.L -= 2;
+    R = FMath::Clamp(R, 0, Racers().Num() - 1); if (bPerson) P.Box(X - D * .07f, Y - D * .07f, D * 1.14f, D * 1.14f, Fade(Lagoon, A), D * .57f); ++P.L; P.Box(X, Y, D, D, Fade(Racers()[R].Paint, A), D / 2); ++P.L; if (const auto* B = Portrait(R); !B) DrawRide(P,R,X+D/2,Y+D/2,D,A); else P.Image(B, X + D * .04f, Y + D * .04f, D * .92f, D * .92f, Fade(FLinearColor::White, A)); P.L -= 2;
 }
 void SRaceHud::Pill(FPage& P, float Right, float Y, const FString& T, const FLinearColor& Dot, float A) const { const float W = P.Wide(T, 28, true) + 86, X = Right - W; P.Box(X, Y, W, 58, Fade(Ink, .84f * A), 29); ++P.L; P.Box(X + 26, Y + 22, 14, 14, Fade(Dot, A), 7); P.Text(T, X + 58, Y + 29, 28, Fade(Sand, A), true); --P.L; }
+void SRaceHud::Garage(FPage& P) const
+{
+    Backdrop(P,1230); ++P.L;
+    const auto& B=Mode->Passport;
+    P.Text(TEXT("Garage"),96,105,76,Sand);
+    P.Text(FString::Printf(TEXT("Level %d    %d XP    %d wins    %d finishes"),B.Level(),B.XP,B.Wins,B.Finishes),100,196,30,Sun);
+    const TCHAR* Paint[]={TEXT("Original"),TEXT("Lagoon"),TEXT("Coral"),Mode->Setup.Racer<9?TEXT("Violet GT with rear wing"):TEXT("Violet")};
+    const TCHAR* Scarf[]={TEXT("Original"),TEXT("Gold"),TEXT("Mint"),TEXT("Berry")};
+    const TCHAR* Plate[]={TEXT("Original"),TEXT("07"),TEXT("18"),TEXT("99")};
+    const FString Names[]={FString(TEXT("Paint    "))+Paint[B.Paint],FString(TEXT("Scarf    "))+Scarf[B.Outfit],
+        FString(TEXT("Plate    "))+Plate[B.Plate],B.bGhost?TEXT("Race a ghost    On"):TEXT("Race a ghost    Off")};
+    for (int32 I=0;I<4;++I) Button(P,96,248+I*82,670,70,I,Names[I],30,Deep,Sand);
+    P.Fit(B.Unlocked()<3 ? FString::Printf(TEXT("%d XP to unlock the next paint, scarf and plate"),250-B.XP%250) : FString(TEXT("All styles unlocked")),96,614,26,710,Lagoon);
+    Button(P,96,658,326,70,4,PLATFORM_WASM?TEXT("Race Club"):TEXT("Link device"),29,Deep,Sand);
+    Button(P,440,658,326,70,5,TEXT("Load challenge"),29,Deep,Sand);
+    P.Fit(Mode->ClubStatus.IsEmpty()?FString(TEXT("Copy a Beat My Time link, then load the challenge.")):Mode->ClubStatus,96,770,26,810,Sun);
+    if (!PLATFORM_WASM) P.Fit(TEXT("Copy a device code from Race Club to link your Mac."),96,818,24,810,Sand);
+    Button(P,96,886,670,82,6,TEXT("Back to racing"),34,Coral,Dark);
+    P.Box(1200,120,640,782,Fade(Ink,.90f),30); ++P.L;
+    const int32 Weekly=B.Week==FPassport::WeekOf(FPassport::Day())?B.Weekly:0;
+    P.Text(TEXT("Weekly tour"),1244,182,42,Sun);
+    P.Fit(FString::Printf(TEXT("%d / 10 courses    Finish all ten for 250 XP"),int32(FPlatformMath::CountBits64(uint64(Weekly)))),1244,250,28,544,Sand);
+    P.Text(TEXT("Trophies"),1244,318,40,Sun);
+    const TCHAR* Tasks[]={TEXT("Perfect start"),TEXT("Slipstream"),TEXT("Close pass"),TEXT("Clean landing"),TEXT("Break a crate"),TEXT("Finish a Grand Prix"),TEXT("Shortcut"),TEXT("Threaded traffic")};
+    for (int32 I=0;I<8;++I) {
+        const bool Earned=(B.Badges&(1<<I))!=0;
+        P.Text(Tasks[I],1244,380+I*47,28,Earned?Lagoon:Sand);
+        if (Earned) P.Text(TEXT("Won"),1790,380+I*47,25,Lagoon,true,1);
+    }
+    const int32 E=FPassport::Event();
+    P.Fit(E?FString::Printf(TEXT("%s    %s"),E==1?TEXT("Hanukkah"):TEXT("Purim"),(B.Festivals&E)?TEXT("200 XP earned"):TEXT("Finish for 200 XP")):
+        FString::Printf(TEXT("Holiday medals    %d / 2"),int32(FPlatformMath::CountBits64(uint64(B.Festivals)))),1244,784,28,545,Sun);
+    if (!Mode->ClubToken.IsEmpty()) P.Text(FString::Printf(TEXT("Race Club    %d XP"),Mode->ClubXP),1244,846,27,Lagoon);
+}
 void SRaceHud::Menu(FPage& P) const
 {
     const auto& S = Mode->Setup; const float T = Since, In = FMath::Clamp(T * 3, 0.f, 1.f);
@@ -212,12 +297,12 @@ void SRaceHud::Menu(FPage& P) const
     Logo(P, X, 158, 92); P.Wave(X, 224, 680, Since, In);
     float Y = 290; auto Label = [&](const TCHAR* L, int32 R) { P.Text(L, X, Y, 24, Row == R ? Sun : Fade(Sand, .72f), false); };
     Label(TEXT("Course"), 0); Choices(P, X + 150, Y, 530, 56, 25, 0, CourseTitles(), S.Course); Y += 64; Label(TEXT("Mode"), 1); Choices(P, X + 150, Y, 530, 56, 25, 1, {ModeName[0], ModeName[1]}, S.bBalagan ? 0 : 1); Y += 40;
-    // Every racer there is, five to a row.
-    const int32 N = Racers().Num(); const float W = 98; const int32 Lines = (N + 4) / 5; Y += W / 2; Label(TEXT("Racer"), 2); Y -= W / 2;
+    // Two rows leave the action buttons and the counter clear.
+    const int32 N = Racers().Num(); constexpr int32 Cols=11; const float W = 39; const int32 Lines = (N + Cols - 1) / Cols; Y += W / 2; Label(TEXT("Racer"), 2); Y -= W / 2;
     for (int32 I = 0; I < N; ++I)
     {
-        const float A = X + 150 + I % 5 * (W + 10), B = Y + I / 5 * (W + 10); const bool On = S.Racer == I; P.Box(A, B, W, W, On ? Sand : Fade(Racers()[I].Paint * .55f + Deep * .45f, .95f), 18); if (On) P.Ring(A - 4, B - 4, W + 8, W + 8, Row == 2 ? Sun : Coral, 21, 5);
-        ++P.L; P.Image(Pic(FString(TEXT("Face_")) + Racers()[I].Id), A + 4, B + 3, W - 8, W - 3); --P.L; Zone(P, A, B, W + 10, W + 10, 2, I);
+        const float A = X + 150 + I % Cols * (W + 10), B = Y + I / Cols * (W + 10); const bool On = S.Racer == I; P.Box(A, B, W, W, On ? Sand : Fade(Racers()[I].Paint * .55f + Deep * .45f, .95f), 18); if (On) P.Ring(A - 4, B - 4, W + 8, W + 8, Row == 2 ? Sun : Coral, 21, 5);
+        ++P.L; if (const auto* Q = Portrait(I); !Q) DrawRide(P,I,A+W/2,B+W/2,W-4,1); else P.Image(Q, A + 4, B + 3, W - 8, W - 3); --P.L; Zone(P, A, B, W + 10, W + 10, 2, I);
     }
     Y += Lines * (W + 10) + 32; if (Dusk()) NoLight(P, X, Y, 530, 56, 25); else { Label(TEXT("Light"), 3); Choices(P, X + 150, Y, 530, 56, 25, 3, {LightName[0], LightName[1]}, S.bSunset); } Y += 64; Label(TEXT("Rivals"), 4); Choices(P, X + 150, Y, 530, 56, 25, 4, {LevelName[0], LevelName[1], LevelName[2]}, S.Level); Y += 72;
     P.Text(TEXT("Cool and Quiet"), X, Y - 14, 24, Row == 9 ? Sun : Sand, true); P.Text(TEXT("Less heat, simpler picture"), X, Y + 15, 22, Fade(Sand, .72f), false);
@@ -225,22 +310,66 @@ void SRaceHud::Menu(FPage& P) const
     // With whoever is online, alone, or with friends.
     Button(P, X, Y, 680, 84, 5, TEXT("Race Online"), 42, Coral, Dark); Y += 98; const float Bw = PLATFORM_WASM ? 332 : 276;
     Button(P, X, Y, Bw, 76, 6, Mode->Soon ? TEXT("Loading Track") : TEXT("Race Solo"), 34, Sun, Dark); Button(P, X + Bw + 16, Y, Bw, 76, 7, TEXT("Race Friends"), 34, Lagoon, Ink); if (!PLATFORM_WASM) Button(P, X + 584, Y, 96, 76, 8, TEXT("Quit"), 24, Fade(Deep, .85f), Sand);
-    if (const int32 On = Counter::Now(); On > 1) { const FString Tx = FString::Printf(TEXT("%s Playing Now"), *FText::AsNumber(On).ToString()); const float Wd = P.Wide(Tx, 28, true) + 86; P.Box(1864 - Wd, 48, Wd, 58, Fade(Ink, .80f), 29); ++P.L; P.Box(1864 - Wd + 26, 70, 14, 14, Lagoon, 7); P.Text(Tx, 1836, 77, 28, Sand, true, 1); }
+    Button(P,X,Y+89,332,68,10,TEXT("Grand Prix"),31,Deep,Sand);
+    Button(P,X+348,Y+89,332,68,11,TEXT("Garage & Club"),31,Deep,Sand);
+    const auto& Book = Mode->Passport;
+    const int32 Day = FPassport::Day(), Best = Book.Record(S.Course, S.bBalagan);
+    if (!Mode->ClubStatus.IsEmpty() && Mode->ClubCourse<0) {
+        P.Fit(Mode->ClubStatus,1270,540,26,594,Lagoon,true,0,3);
+    }
+    if (Mode->ClubCourse==S.Course && Mode->bClubItems==S.bBalagan) {
+        P.Box(1270,506,594,68,Fade(Ink,.9f),26); ++P.L;
+        P.Fit(Mode->ClubOffice.IsEmpty()?TEXT("Friend challenge   •   Race Solo"):TEXT("Tournament   •   Race Solo"),1300,540,28,534,Lagoon);
+    }
+    P.Box(1270, 590, 594, 152, Fade(Ink,.87f), 28); ++P.L;
+    FString Mission=FString::Printf(TEXT("%s   %s"), Book.LastDay == Day ? TEXT("Stamp Earned") : TEXT("Finish Today"), *CourseTitle(FPassport::Daily(Day)));
+    if (const auto* Partner=Series::Find(FPassport::Daily(Day),Day,0); Partner && Partner->Daily)
+        Mission+=FString(TEXT("   •   "))+Partner->Partner;
+    P.Fit(Mission, 1300, 632, 32, 534, Sun);
+    P.Fit(FString::Printf(TEXT("%d %s    %d %s    %s"), Book.Stamps, Book.Stamps == 1 ? TEXT("stamp") : TEXT("stamps"), Book.Wins, Book.Wins == 1 ? TEXT("win") : TEXT("wins"), Best ? *(FString(TEXT("Best ")) + Clock(Best * .001f)) : TEXT("Set a best time")), 1300, 688, 26, 534, Sand);
+    --P.L;
     // Who and where, beside the kart.
-    const auto& R = Racers()[S.Racer]; const auto& C = Mode->Course(); const float Rx = 1824; const FString Said = FString::Printf(TEXT("\u201C%s\u201D"), R.Line);
+    const auto& R = Racers()[S.Racer]; const auto& C = Mode->Course(); const float Rx = 1824; const FString Said = Cabinet::Has(S.Racer) ? FString(R.Line) : FString::Printf(TEXT("\u201C%s\u201D"), R.Line);
     { const float Wd = FMath::Max(P.Wide(R.Name, 62, true), P.Wide(Said, 28, false)) + 80; P.Box(Rx + 40 - Wd, 764, Wd, 250, Fade(Ink, .80f), 34); ++P.L; }
     P.Text(R.Name, Rx, 862, 62, Sand, true, 1); P.Text(R.Hebrew, Rx, 802, 34, Sun, true, 1); P.Text(Said, Rx, 922, 28, Sand, false, 1);
-    P.Text(FString::Printf(TEXT("%s   %.1f km"), *CourseTitle(S.Course), C.Length / 1000), Rx, 974, 26, Fade(Sand, .8f), true, 1);
+    FString Where=FString::Printf(TEXT("%s   %.1f km"), *CourseTitle(S.Course), C.Length / 1000);
+    if (const auto* Partner=Series::Find(S.Course,Day,0))
+        Where+=FString(Partner->RaceNight?TEXT("   •   Race night with "):TEXT("   •   "))+Partner->Partner;
+    P.Fit(Where, Rx, 974, 26, 540, Fade(Sand, .8f), true, 1);
 }
 void SRaceHud::Race(FPage& P) const
 {
     const AKart* K = Mode->Player(); if (!K) return; const auto& C = Mode->Course(); const float T = Mode->PhaseTime; const int32 N = Mode->Karts.Num();
+    if (Mode->Tourney.ReplayTime>=0) { P.Text(TEXT("Replay"),100,100,36,Sun); return; }
     if (Mode->Phase == EPhase::Grid)
     {
         const float A = FMath::Clamp(T * 2.5f, 0.f, 1.f); P.Text(CourseTitle(Mode->Setup.Course), 96, 130, 108, Fade(Sand, A), true, 0, 4); P.Text(Mode->Setup.Course < 3 ? FString(TEXT("Carlton to Charles Clore Park")) : C.Places.Num() > 1 ? C.Places[0].Value + TEXT(" to ") + C.Places.Last().Value : FString(), 100, 212, 34, Fade(Sun, A), true, 0, 3); P.Wave(100, 262, 420, T, A); Keys(P, 960, 932); return;
     }
+    if (Mode->Phase == EPhase::Race) Roadside(P);
+    if (K && Mode->Setup.bBalagan && Mode->CallLeft<=0 && !Mode->NaNach->Talking() && Mode->Phase<=EPhase::Race)
+    {
+        const float Time=Mode->RaceClock;
+        const auto& Path=Mode->Bypass;
+        const bool Ramp=Mode->Tourney.Drivers[Mode->PlayerAt].bJump;
+        FString Tip;
+        if (Mode->Phase==EPhase::Count) Tip=TEXT("Accelerate just before GO for a boost");
+        else if (Ramp || (K->Along>FFestival::Pad(C,0)-62 && K->Along<FFestival::Pad(C,0)))
+            Tip=Mode->bTouch ? TEXT("Hold Drift in the air for a trick") : bPad ? TEXT("Hold B in the air for a trick") : TEXT("Hold Space in the air for a trick");
+        else if (Path.Start>0 && K->Along>Path.Start-55 && K->Along<Path.Start)
+            Tip=Path.Center<0 ? TEXT("Take the mint lane on the left for a boost") : TEXT("Take the mint lane on the right for a boost");
+        else if (Time<4) Tip=TEXT("Steer gently and keep the gas down");
+        else if (Time<9) Tip=TEXT("Follow a rival closely for a speed boost");
+        else if (Time<14) Tip=TEXT("Hold slide through a turn, then release");
+        if (Quiet(C,K->Along)) Tip=TEXT("Kotel plaza   •   Items off");
+        if (!Tip.IsEmpty() && (Quiet(C,K->Along) || (bHints && !Mode->Passport.Finishes))) {
+            const float W=FMath::Min(780.f,P.Wide(Tip,26,true)+56.f);
+            P.Box(960-W*.5f,142,W,46,Fade(Ink,.88f),23); ++P.L; P.Fit(Tip,960,165,26,W-34,Sand,true,.5f);
+        }
+    }
     if (Mode->Phase == EPhase::Count || Mode->Phase == EPhase::Race) { Tags(P); P.L += 4; }
     const float Live = Mode->Phase == EPhase::Done ? FMath::Clamp(1.2f - T, 0.f, 1.f) : 1;
+    if (Online() && Mode->Net->Ping() >= 160)
+        P.Text(FString::Printf(TEXT("Delay   %d ms"), Mode->Net->Ping()), 1848, 172, 24, Sun, true, 1, 3);
     // Place.
     const float Q = 1 + .35f * RankPop * RankPop; const FString Num = FString::FromInt(K->Rank); P.Text(Num, 72, 118, 150 * Q, Fade(K->Rank == 1 ? Sun : Sand, Live), true, 0, 6); const float Nw = P.Wide(Num, 150 * Q, true); P.Text(Nth(K->Rank), 80 + Nw, 82, 44, Fade(Sand, Live), true, 0, 4); P.Text(FString::Printf(TEXT("of %d"), N), 82 + Nw, 142, 32, Fade(Sand, .9f * Live), false, 0, 3);
     // The leader, the player and whoever is just ahead and just behind.
@@ -249,22 +378,26 @@ void SRaceHud::Race(FPage& P) const
     {
         if (I != 0 && FMath::Abs(I - FMath::Clamp(Mine, 2, N - 2)) > 1) continue;
         const AKart& O = *Mode->Karts[Mode->Order[I]]; const float Y = 214 + Line++ * 46; const bool Me = &O == K; P.Box(64, Y, 340, 40, Me ? Fade(Sand, .95f * Live) : Fade(Ink, .84f * Live), 20); ++P.L; Face(P, 67, Y + 3, 34, O.Racer, Live, O.Who >= 0 && !Me);
-        const bool bPerson = O.Who >= 0; const FString Nm = bPerson ? Known(O) : FString(Racers()[O.Racer].Name).Replace(TEXT(" the "), TEXT(" ")); const FLinearColor Nc = Fade(Me ? Ink : Sand, bPerson || Me || !Online() ? Live : .68f * Live); P.Text(FString::FromInt(I + 1), 112, Y + 20, 20, Nc, Me || bPerson); P.Fit(Nm, 136, Y + 20, 20, 176, Nc, Me || bPerson); const FString Gp = O.bDone ? Clock(O.Finish) : I ? FString::Printf(TEXT("+%.1f"), Mode->Gap(Mode->Order[I])) : FString(); if (!Gp.IsEmpty()) P.Text(Gp, 390, Y + 20, 18, Fade(Me ? Ink : Sand, .85f * Live), false, 1); --P.L;
+        const bool bPerson = O.Who >= 0; const FString Nm = Me ? FString(TEXT("You")) : bPerson ? Known(O) : FString(Racers()[O.Racer].Name).Replace(TEXT(" the "), TEXT(" ")); const FLinearColor Nc = Fade(Me ? Ink : Sand, bPerson || Me || !Online() ? Live : .68f * Live); P.Text(FString::FromInt(I + 1), 112, Y + 20, 20, Nc, Me || bPerson); P.Fit(Nm, 136, Y + 20, 20, 176, Nc, Me || bPerson); const FString Gp = O.bDone ? Clock(O.Finish) : I ? FString::Printf(TEXT("+%.1f"), Mode->Gap(Mode->Order[I])) : FString(); if (!Gp.IsEmpty()) P.Text(Gp, 390, Y + 20, 18, Fade(Me ? Ink : Sand, .85f * Live), false, 1); --P.L;
     }
     // The coast from Carlton to Clore, with everyone on it.
-    const float Bx = 560, Bw = 800; P.Box(Bx - 10, 52, Bw + 20, 16, Fade(Ink, .62f * Live), 8); ++P.L; P.Box(Bx - 6, 56, FMath::Max(8.f, Bw * K->Along / C.Length + 12), 8, Fade(Lagoon, Live), 4); for (const auto& L : C.Places) P.Box(Bx + Bw * L.Key / C.Length - 2, 55, 4, 10, Fade(Sand, .7f * Live), 2); ++P.L;
+    const float Bx = 560, Bw = 800; P.Box(Bx - 10, 52, Bw + 20, 16, Fade(Ink, .90f * Live), 8); ++P.L; P.Box(Bx - 6, 56, FMath::Max(8.f, Bw * K->Along / C.Length + 12), 8, Fade(Lagoon, Live), 4); for (const auto& L : C.Places) P.Box(Bx + Bw * L.Key / C.Length - 2, 55, 4, 10, Fade(Sand, .7f * Live), 2); ++P.L;
     for (int32 I = N - 1; I >= 0; --I) { const AKart& O = *Mode->Karts[Mode->Order[I]]; if (&O == K) continue; const float X = Bx + Bw * O.Along / C.Length; P.Box(X - 9, 51, 18, 18, Fade(Ink, Live), 9); P.Box(X - 7, 53, 14, 14, Fade(Racers()[O.Racer].Paint, Live), 7); } { const float X = Bx + Bw * K->Along / C.Length; ++P.L; P.Box(X - 16, 44, 32, 32, Fade(Sand, Live), 16); P.Box(X - 11, 49, 22, 22, Fade(Coral, Live), 11); }
     if (ZoneAt > 0) { const float A = FMath::Min(1.f, ZoneAt * 2) * Live, Wd = P.Wide(Beach, 30, true) + 56; ++P.L; P.Box(960 - Wd * .5f, 84, Wd, 48, Fade(Ink, .86f * A), 24); ++P.L; P.Text(Beach, 960, 107, 30, Fade(Sand, A), true, .5f); }
     P.Text(Clock(K->bDone ? K->Finish : Mode->Clock()), 1848, 76, 52, Fade(Sand, Live), true, 1, 4); P.Text(FString::Printf(TEXT("%d m to go"), FMath::Max(0, int32(C.Length - 26 - K->Along))), 1848, 126, 26, Fade(Sand, Live), false, 1, 3);
+    const float Lift = Mode->bTouch ? 356.f : 0.f;
+    P.O.Y -= Lift * P.S;
     // Speed and revs. The corner under them, 1600 to 1848 by 1034 to 1072, belongs to the page on every screen.
+    P.Box(1538, 780, 334, 236, Fade(Ink, .48f * Live), 28); ++P.L;
     const float V = FMath::Max(0.f, float(K->Sim.V.Size()) * 3.6f); P.Text(FString::FromInt(FMath::RoundToInt(V)), 1848, 906, 150, Fade(K->Sim.Boost > 0 ? Lagoon : Sand, Live), true, 1, 6); P.Text(TEXT("km/h"), 1848, 990, 28, Fade(Sand, Live), false, 1, 3);
+    if (K->Sim.Boost>.05f) P.Text(TEXT("BOOST"),1570,978,24,Fade(Lagoon,Live));
     const float Rev = FMath::Clamp((K->Sim.Rpm - 2000) / 10500, 0.f, 1.f); for (int32 I = 0; I < 16; ++I) { const float U = I / 15.f; P.Box(1562 + I * 18.2f, 812 - U * 16, 13, 14 + U * 16, U <= Rev ? Fade(U > .85f ? Red : U > .65f ? Sun : Lagoon, Live) : Fade(Ink, .55f * Live), 4); }
     if (Mode->Setup.bBalagan)
     {
-        const float X = 72, Y = 876; const bool Roll = K->ItemRoll > 0; static TArray<int32> Have; if (!Have.Num()) for (int32 J = 0; J < int32(EItem::Count); ++J) if (Pic(ItemText(J).Icon)) Have.Add(J);
-        const int32 I = K->Item < 0 ? -1 : Roll && Have.Num() ? Have[int32(Mode->GetWorld()->GetRealTimeSeconds() * 14) % Have.Num()] : K->Item;
-        if (I >= 0) { P.Box(X, Y, 140, 140, Fade(Ink, .66f * Live), 34); P.Ring(X, Y, 140, 140, Roll ? Fade(Sand, .5f * Live) : Fade(Sun, Live), 34, 5); } ++P.L; if (I >= 0) P.Image(Pic(ItemText(I).Icon) ? Pic(ItemText(I).Icon) : Pic(TEXT("Item_Cooler")), X + 14, Y + 14, 112, 112, Fade(FLinearColor::White, Live));
-        if (I >= 0 && !Roll) { P.Fit(ItemText(I).Name, X + 162, Y + 46, 34, 570, Fade(Sand, Live), true, 0, 3); P.Fit(ItemText(I).What, X + 162, Y + 84, 22, 570, Fade(Sand, Live), false, 0, 2); const float U = Used[UseItem] ? 0.f : 7 * FMath::Abs(FMath::Sin(Since * 5)); P.Box(X + 98 - U, Y + 100 - U, 48 + U * 2, 48 + U * 2, Fade(Sun, Live), 14); ++P.L; P.Text(KeyFor('E'), X + 122, Y + 124, 28, Fade(Ink, Live), true, .5f); }
+        const float X = 72, Y = 876; const bool Roll = K->ItemRoll > 0; static TArray<int32> Have; if (!Have.Num()) for (int32 J = 0; J < int32(EItem::Count); ++J) if (J >= 11 || Pic(ItemText(J).Icon)) Have.Add(J);
+        const int32 I = K->Item < 0 || Quiet(C,K->Along) ? -1 : Roll && Have.Num() ? Have[int32(Mode->GetWorld()->GetRealTimeSeconds() * 14) % Have.Num()] : K->Item;
+        if (I >= 0) { P.Box(X, Y, 140, 140, Fade(Ink, .66f * Live), 34); P.Ring(X, Y, 140, 140, Roll ? Fade(Sand, .5f * Live) : Fade(Sun, Live), 34, 5); } ++P.L; if (I >= 11) DrawBonus(P, I, X + 14, Y + 14, 112, Live); else if (I >= 0) P.Image(Pic(ItemText(I).Icon) ? Pic(ItemText(I).Icon) : Pic(TEXT("Item_Cooler")), X + 14, Y + 14, 112, 112, Fade(FLinearColor::White, Live));
+        if (I >= 0 && !Roll && !Mode->bTouch) { P.Fit(ItemText(I).Name, X + 162, Y + 46, 34, 330, Fade(Sand, Live), true, 0, 3); P.Fit(ItemText(I).What, X + 162, Y + 84, 22, 330, Fade(Sand, Live), false, 0, 2); const float U = Used[UseItem] ? 0.f : 7 * FMath::Abs(FMath::Sin(Since * 5)); P.Box(X + 98 - U, Y + 100 - U, 48 + U * 2, 48 + U * 2, Fade(Sun, Live), 14); ++P.L; P.Text(KeyFor('E'), X + 122, Y + 124, 28, Fade(Ink, Live), true, .5f); }
         // Chickpeas picked up so far.
         if (K->Beans > 0) { const float U = 1 + .4f * BeanPop * BeanPop, By = Y - 40; P.Box(X, By - 26, 116, 52, Fade(Ink, .78f * Live), 26); ++P.L; P.Image(Pic(TEXT("Chickpeas")), X + 34 - 22 * U, By - 22 * U, 44 * U, 44 * U, Fade(FLinearColor::White, Live)); P.Text(FString::FromInt(K->Beans), X + 82, By, 32 * U, Fade(BeanPop > 0 || K->Beans >= 10 ? Sun : Sand, Live), true, .5f); --P.L; }
         // The slide's three stages, each with its own color. The word is what letting go now would give.
@@ -274,12 +407,14 @@ void SRaceHud::Race(FPage& P) const
             for (int32 J = 0; J < 3; ++J) { const float U = J < Has ? 1.f : J == Has ? Part : 0.f; P.Box(832 + J * 86, 860, 84, 14, Fade(Sand, .16f), 7); if (U > .02f) P.Box(832 + J * 86, 860, FMath::Max(14.f, 84 * U), 14, Has == 3 ? Coral : Tones[J < Has ? Has : FMath::Min(3, Has + 1)], 7); }
         }
     }
-    Hints(P, Live);
+    P.O.Y += Lift * P.S;
+    if (!Mode->bTouch) Hints(P, Live);
     if (Mode->Phase == EPhase::Count && T < 3) { const int32 X = 3 - int32(T); const float U = FMath::Frac(T); P.Text(FString::FromInt(X), 960, 430, 300 * Pop(U * 5), Fade(X == 1 ? Coral : X == 2 ? Sun : Sand, FMath::Min(1.f, (1 - U) * 4)), true, .5f, 9); }
     if (Mode->Phase == EPhase::Race && T < 1.3f) P.Text(TEXT("\u05D9\u05D0\u05DC\u05DC\u05D4!"), 960, 430, 260 * Pop(T * 5), Fade(Lagoon, FMath::Min(1.f, (1.3f - T) * 3)), true, .5f, 9);
     if (K->Wrong > .7f && Mode->Phase == EPhase::Race) { P.Box(700, 330, 520, 110, Fade(Red, .94f), 55); ++P.L; P.Text(TEXT("Wrong Way"), 960, 385, 62, Sand, true, .5f); }
     else if (K->Stuck > 1.6f && Mode->Phase == EPhase::Race) { P.Box(760, 340, 400, 84, Fade(Ink, .8f), 42); ++P.L; P.Text(KeyFor('R') + TEXT("  Back on Track"), 960, 382, 34, Sand, true, .5f); }
-    if (Mode->CallLeft > 0 && !(Mode->Phase == EPhase::Race && T < 1.3f)) { const float A = FMath::Min(1.f, Mode->CallLeft * 4); FLinearColor Cc = Mode->CallColor; P.Text(Mode->CallBig, 960, 246, 118, Fade(Cc, A), true, .5f, 7); P.Text(Mode->CallSmall, 960, 332, 38, Fade(Sand, A), true, .5f, 4); }
+    if (Mode->CallLeft > 0 && !(Mode->Phase == EPhase::Race && T < 1.3f)) { const float A = FMath::Min(1.f, Mode->CallLeft * 4); FLinearColor Cc = Mode->CallColor; if (Mode->CallSmall.IsEmpty()) P.Fit(Mode->CallBig,960,180,52,880,Fade(Cc,A),true,.5f,4);
+        else P.Fit(Mode->CallBig,960,246,105,1040,Fade(Cc,A),true,.5f,7); P.Text(Mode->CallSmall, 960, 332, 38, Fade(Sand, A), true, .5f, 4); }
     if (NoteLeft > 0) { const float A = FMath::Min(1.f, NoteLeft * 3), W = FMath::Min(560.f, FMath::Max(P.Wide(NoteBig, 28, true), P.Wide(NoteSmall, 21, false)) + 56), Y = 724; P.Box(72, Y, W, 82, Fade(Ink, .84f * A), 24); ++P.L; P.Fit(NoteBig, 100, Y + (NoteSmall.IsEmpty() ? 41 : 29), 28, W - 52, Fade(Sun, A)); P.Fit(NoteSmall, 100, Y + 58, 21, W - 52, Fade(Sand, A), false); --P.L; }
     if (Online() && !Why().IsEmpty()) Pill(P, 1848, 162, TEXT("Reconnecting"), Coral, Live); else if (Poor > 0) Pill(P, 1848, 162, TEXT("Slow Connection"), Sun, FMath::Min(1.f, Poor * 2) * Live);
     if (Mode->Phase == EPhase::Done) { const float U = FMath::Min(T * 3, 1.f); P.Text(K->Rank == 1 ? TEXT("\u05D0\u05DC\u05D5\u05E3!") : TEXT("\u05E1\u05D9\u05D5\u05DD!"), 960, 190, 190 * Pop(U), Sun, true, .5f, 9); }
@@ -298,7 +433,7 @@ void SRaceHud::Keys(FPage& P, float Cx, float Y) const
 {
     // Driving takes two places: the letters and the arrows, or the triggers and the stick. No items in Simulation.
     const FString Four = FString::Chr(Page::Key('W')) + FString::Chr(Page::Key('A')) + FString::Chr(Page::Key('S')) + FString::Chr(Page::Key('D')); const bool bItems = Mode->Setup.bBalagan;
-    TArray<TPair<FString, FString>> All = {{bPad ? TEXT("B") : TEXT("Space"), bItems ? TEXT("Slide") : TEXT("Handbrake")}}; if (bItems) All.Add({KeyFor('E'), TEXT("Use Item")});
+    TArray<TPair<FString, FString>> All = {{bPad ? TEXT("B") : TEXT("Space"), bItems ? TEXT("Slide / Trick") : TEXT("Handbrake")}}; if (bItems) All.Add({KeyFor('E'), TEXT("Use Item")});
     All.Append({{KeyFor('R'), TEXT("Back on Track")}, {KeyFor('C'), TEXT("Camera")}, {KeyFor('H'), TEXT("Horn")}, {KeyFor('N'), TEXT("Radio")}, {bPad ? TEXT("Menu") : TEXT("Esc"), TEXT("Pause")}});
     const float Step = 190, W = Step * (All.Num() + 2); float X = Cx - W / 2; P.Box(X - 16, Y - 62, W + 32, 124, Fade(Ink, .72f), 30); ++P.L;
     auto Cap = [&](const FString& T) { P.Box(X + 11, Y - 40, Step - 22, 46, Sand, 12); ++P.L; if (T.IsEmpty()) for (int32 I = 0; I < 4; ++I) { static const int32 Way[] = {3, 0, 2, 1}; Arrow(P, X + Step / 2 + (I - 1.5f) * 34, Y - 17, 10, Way[I], Ink); } else P.Text(T, X + Step / 2, Y - 17, 24, Ink, true, .5f); --P.L; };
@@ -323,7 +458,7 @@ void SRaceHud::Watch()
 void SRaceHud::TickHints(float Dt)
 {
     const AKart* K = Mode->Player(); if (!K || Mode->Phase == EPhase::Menu || Mode->Phase == EPhase::Grid) { for (int32 I = 0; I < HintCount; ++I) Used[I] = HintIn[I] = 0; HintAside = 0; bHeld = false; return; }
-    const bool bRace = Mode->Phase == EPhase::Race, bLost = bRace && (K->Stuck > 1.6f || K->Wrong > .7f), bHas = Mode->Setup.bBalagan && K->Item >= 0 && K->ItemRoll <= 0; if (Mode->Paused()) return;
+    const bool bRace = Mode->Phase == EPhase::Race, bLost = bRace && (K->Stuck > 1.6f || K->Wrong > .7f), bHas = Mode->Setup.bBalagan && K->Item >= 0 && K->ItemRoll <= 0 && !Quiet(Mode->Course(),K->Along); if (Mode->Paused()) return;
     if (bRace)
     {
         // Seconds of use, enough to know that it was meant.
@@ -333,20 +468,33 @@ void SRaceHud::TickHints(float Dt)
         if (bLost) { Used[Go] = Used[Steer] = 0; Used[Back] = 0; }
     }
     HintAside = FMath::FInterpConstantTo(HintAside, bHas ? 1.f : 0.f, Dt, 4.f);
-    const bool On[HintCount] = {Used[Go] < 1, bLost, Used[Steer] < 1, Used[Slide] < 1, bHas && Used[UseItem] < 1, Used[Back] < 1};
+    const bool Teach=Mode->Clock()<10 || bLost;
+    const bool On[HintCount] = {Teach && Used[Go] < 1, bLost, Teach && Used[Steer] < 1,
+        (Teach || Mode->Tourney.Drivers[Mode->PlayerAt].bJump) && Used[Slide]<1, bHas && Used[UseItem]<1,Teach && Used[Back]<1};
     for (int32 I = 0; I < HintCount; ++I) HintIn[I] = FMath::FInterpConstantTo(HintIn[I], bHints && On[I] && Mode->Phase != EPhase::Done ? 1.f : 0.f, Dt, 3.f);
 }
 void SRaceHud::Hints(FPage& P, float Live) const
 {
     // One dark strip above the Na Nach words, as wide as what is left to show. It moves aside for the name of an item.
     struct FCap { FString T; int32 Way = -1; }; struct FItem { int32 I; TArray<FCap> Caps; const TCHAR* What; }; auto Of = [](TCHAR C) { return FCap{FString::Chr(Page::Key(C))}; };
-    TArray<FItem> All; const TCHAR* Skid = Mode->Setup.bBalagan ? TEXT("Slide") : TEXT("Handbrake");
+    TArray<FItem> All; const TCHAR* Skid = Mode->Setup.bBalagan ? TEXT("Slide / Trick") : TEXT("Handbrake");
     if (bPad) All = {{Go, {{TEXT("RT")}}, TEXT("Go")}, {Reverse, {{TEXT("LT")}}, TEXT("Reverse")}, {Steer, {{TEXT("Left Stick")}}, TEXT("Steer")}, {Slide, {{TEXT("B")}}, Skid}, {UseItem, {{KeyFor('E')}}, TEXT("Use Item")}, {Back, {{KeyFor('R')}}, TEXT("Back on Track")}};
     else All = {{Go, {{FString(), 0}, Of('W')}, TEXT("Go")}, {Reverse, {{FString(), 2}, Of('S')}, TEXT("Reverse")}, {Steer, {{FString(), 3}, {FString(), 1}, Of('A'), Of('D')}, TEXT("Steer")}, {Slide, {{TEXT("Space")}}, Skid}, {UseItem, {Of('E')}, TEXT("Use Item")}, {Back, {Of('R')}, TEXT("Back on Track")}};
-    constexpr float H = 40, Gap = 6, Y = 966; auto Broad = [&](const FCap& C) { return C.Way >= 0 ? H : FMath::Max(H, P.Wide(C.T, 23, true) + 24); };
+    constexpr float H = 40, Gap = 6, Y = 1010; auto Broad = [&](const FCap& C) { return C.Way >= 0 ? H : FMath::Max(H, P.Wide(C.T, 23, true) + 24); };
     float Sum = 0, Most = 0; TArray<float> Wide; for (const FItem& A : All) { float W = 12 + P.Wide(A.What, 25, true) + 34; for (const FCap& C : A.Caps) W += Broad(C) + Gap; Wide.Add(W); const float U = FMath::SmoothStep(0.f, 1.f, HintIn[A.I]); Sum += W * U; Most = FMath::Max(Most, HintIn[A.I]); }
-    if (Most <= .01f) return; const float Seen = Most * Live; float X = 960 - Sum / 2;
-    if (const AKart* K = Mode->Player(); K && K->Item >= 0 && HintAside > 0) { const auto& Tx = ItemText(K->Item); const float Clear = 234 + FMath::Min(570.f, FMath::Max(P.Wide(Tx.Name, 34, true), P.Wide(Tx.What, 22, false))) + 56; X = FMath::Lerp(X, FMath::Max(X, Clear), FMath::SmoothStep(0.f, 1.f, HintAside)); }
+    if (Most <= .01f) return;
+    const float Seen = Most * Live;
+    // Reserve space for the caption during the item roll and for the speed plate.
+    const float Left = Mode->Player() && Mode->Player()->Item >= 0 ? 600.f : FMath::Lerp(90.f, 600.f, HintAside);
+    const float Right = 1510.f;
+    const float Fit = FMath::Min(1.f, (Right - Left) / FMath::Max(1.f, Sum));
+    const float Span = Fit * Sum;
+    const float Start = FMath::Clamp(960.f - Span * .5f, Left, FMath::Max(Left, Right - Span));
+    const auto SavedOrigin = P.O;
+    const float SavedScale = P.S;
+    P.O += FVector2f(Start, Y * (1.f - Fit)) * P.S;
+    P.S *= Fit;
+    float X = 0;
     P.Box(X - 20, Y - 31, Sum + 40 - 34 + 14, 62, Fade(Ink, .80f * Seen), 31); ++P.L;
     for (int32 J = 0; J < All.Num(); ++J)
     {
@@ -355,6 +503,7 @@ void SRaceHud::Hints(FPage& P, float Live) const
         for (const FCap& C : A.Caps) { const float W = Broad(C); P.Box(At, Y - H / 2, W, H, Tone, 11); ++P.L; if (C.Way >= 0) Arrow(P, At + W / 2, Y, 9, C.Way, Fade(Ink, V)); else P.Text(C.T, At + W / 2, Y, 23, Fade(Ink, V), true, .5f); --P.L; At += W + Gap; }
         P.Text(A.What, At + 6, Y, 25, Tone, true);
     }
+    P.O = SavedOrigin; P.S = SavedScale;
     --P.L;
 }
 void SRaceHud::PauseCard(FPage& P) const
@@ -377,15 +526,53 @@ void SRaceHud::Results(FPage& P) const
 {
     const AKart* K = Mode->Player(); if (!K) return; const float In = FMath::Clamp(Since * 3, 0.f, 1.f); { FPage Q = P; Q.O.X = 0; Q.Sweep(0, 1240 + P.O.X / P.S, Fade(Ink, .94f * In), Fade(Ink, 0)); } ++P.L; const float X = 96; const bool bNet = Online(), bGoing = Link() == EOnline::Racing;
     P.Text(FString::Printf(TEXT("%d%s"), K->Rank, Nth(K->Rank)), X, 138, 150, K->Rank == 1 ? Sun : Sand); P.Text(K->bDone ? Clock(K->Finish) : FString(TEXT("Time Ran Out")), X + 780, 108, K->bDone ? 60 : 44, Sand, true, 1); P.Text(CourseTitle(Mode->Setup.Course), X + 780, 166, 28, Fade(Sand, .8f), false, 1); P.Wave(X, 236, 780, Since, In);
+    if (Cabinet::Speech(K->Racer,K->Rank,K->bDone))
+    {
+        // The Grand Prix table stands where the speaker's words would go, so there the speech stays a line over the results.
+        if (Mode->Tourney.Round>=0) P.Fit(TEXT("Victory speech: We won! Count the podiums!"), X, 261, 26, 780, Sun);
+        else {
+            const float Up=FMath::Clamp((Mode->PhaseTime-2.8f)*4,0.f,1.f), Y=92-18*(1-Up);
+            P.Box(1040,Y,784,156,Fade(Sand,Up),34);
+            for (int32 I=0;I<12;++I) P.Box(1330+I*2.f,Y+154+I*3.f,52-I*4.3f,4,Fade(Sand,Up),0);
+            ++P.L;
+            P.Text(TEXT("Victory Speech"),1432,Y+42,28,Fade(Ink,.78f*Up),false,.5f);
+            P.Fit(TEXT("We won! Count the podiums!"),1078,Y+102,50,708,Fade(Ink,Up));
+            --P.L;
+        }
+    }
     // The rows share the height, however many raced.
     const float Step = FMath::Min(68.f, 556.f / FMath::Max(1, Mode->Order.Num())), H = Step - 8;
     for (int32 I = 0; I < Mode->Order.Num(); ++I)
     {
         const AKart& O = *Mode->Karts[Mode->Order[I]]; const float Y = 288 + I * Step; const bool Me = &O == K, bPerson = O.Who >= 0; P.Box(X, Y, 780, H, Me ? Sand : Fade(Deep, bNet && !bPerson ? .55f : .86f), H / 2); ++P.L; const FLinearColor C = Me ? Ink : Fade(Sand, bNet && !bPerson ? .66f : 1.f); P.Text(FString::FromInt(I + 1), X + 38, Y + H / 2, 30, C, true, .5f); Face(P, X + 74, Y + 5, H - 10, O.Racer, 1, bPerson && !Me);
         P.Fit(Known(O), X + 144, Y + H / 2, 27, 300, C, !bNet || bPerson); if (Mode->Setup.bBalagan && O.Landed) P.Text(FString::Printf(TEXT("%d %s"), O.Landed, O.Landed == 1 ? TEXT("hit") : TEXT("hits")), X + 560, Y + H / 2, 23, Fade(C, .8f), false, 1);
-        const bool bOut = bNet && !bGoing && bPerson; P.Text(O.bDone ? Clock(O.Finish) : FString(bOut ? TEXT("Did Not Finish") : TEXT("Racing")), X + 750, Y + H / 2, O.bDone ? 27 : 24, O.bDone || Me || bOut ? C : Fade(Lagoon, bNet ? .86f + .14f * FMath::Sin(Since * 4 + I) : 1.f), true, 1); --P.L;
+        const bool bOut = bNet && !bGoing; P.Text(O.bDone ? Clock(O.Finish) : FString(bOut ? TEXT("Did Not Finish") : TEXT("Racing")), X + 750, Y + H / 2, O.bDone ? 27 : 24, O.bDone || Me || bOut ? C : Fade(Lagoon, bNet ? .86f + .14f * FMath::Sin(Since * 4 + I) : 1.f), true, 1); --P.L;
     }
-    const FString L[] = {!bNet ? TEXT("Race Again") : bAgain ? TEXT("Waiting") : TEXT("Race Again"), Saved > 0 ? TEXT("Saved") : TEXT("Save Picture"), bNet ? TEXT("Leave") : TEXT("Main Menu")}; for (int32 I = 0; I < 3; ++I) Button(P, X + I * 264, 868, 252, 84, I, L[I], 30, I ? Fade(Deep, .92f) : bAgain && bNet ? Sand : Coral, I ? Sand : Dark);
+    const FString L[] = {!bNet ? (Mode->Tourney.Round<0 ? TEXT("Race Again") : Mode->Tourney.Round<3 ? TEXT("Next Race") : TEXT("End Cup")) : bAgain ? TEXT("Waiting") : TEXT("Race Again"), Saved > 0 ? TEXT("Saved") : TEXT("Save Picture"), bNet ? TEXT("Leave") : TEXT("Main Menu")}; for (int32 I = 0; I < 3; ++I) Button(P, X + I * 264, 868, 252, 84, I, L[I], 30, I ? Fade(Deep, .92f) : bAgain && bNet ? Sand : Coral, I ? Sand : Dark);
+    if (!bNet && Mode->bRecordEligible && K->bDone)
+    {
+        const auto& Book = Mode->Passport;
+        Button(P,1120,872,302,74,3,TEXT("Watch Replay"),28,Deep,Sand);
+        Button(P,1436,872,392,74,4,Mode->ClubShare.IsEmpty()?TEXT("Share Time"):TEXT("Beat My Time"),28,Sun,Dark);
+        if (Mode->Tourney.Round>=0) {
+            const auto& Cup=Mode->Tourney;
+            TArray<int32> List;
+            for (const auto& O:Mode->Karts) List.Add(O->Racer);
+            List.StableSort([&](int32 A,int32 B){return Cup.Points[A]>Cup.Points[B];});
+            P.Box(1270,80,558,586,Fade(Ink,.93f),28); ++P.L;
+            P.Text(FString::Printf(TEXT("Grand Prix    %d / 4"),Cup.Round+1),1306,138,40,Sun);
+            for (int32 I=0;I<List.Num();++I) {
+                const int32 Id=List[I];
+                const auto Color=Id==K->Racer?Lagoon:Sand;
+                P.Fit(Racers()[Id].Name,1306,214+54*I,28,360,Color);
+                P.Text(FString::FromInt(Cup.Points[Id]),1780,214+54*I,28,Color,true,1);
+            }
+        }
+        P.Fit(FString::Printf(TEXT("+%d XP   Level %d    %s"),Book.LastXP,Book.Level(),*Mode->ClubStatus),1120,1000,26,708,Sand);
+        const FString Best = Clock(Book.Record(Mode->Setup.Course, Mode->Setup.bBalagan) * .001f);
+        const FString Caption = FString::Printf(TEXT("%s %s    %s    %d %s"), Book.bImproved ? TEXT("New Best") : TEXT("Best"), *Best, Book.bStamped ? TEXT("Daily Stamp Earned") : TEXT("Solo"), Book.Finishes, Book.Finishes == 1 ? TEXT("finish") : TEXT("finishes"));
+        P.Fit(Book.bSaved ? Caption : FString(TEXT("Couldn't save this result on your device")), X, 1000, 28, 780, Sun);
+    }
     if (bGoing)
     {
         // Who is still out there, by name while the names fit in a line.
@@ -461,6 +648,31 @@ void SRaceHud::Ticket(FPage& P) const
     Q.Text(TEXT("קנס"), W - 30, 272, 32, Pen, true, 1); Q.Text(TEXT("Fine"), 30, 272, 26, Fade(Ink, .8f * A), false); Q.Text(TEXT("\u20AA500"), W / 2, 330, 92, Fade(Red, A), true, .5f);
     Q.Text(TEXT("לא כולל את הגרר"), W - 30, 420, 30, Pen, true, 1); Q.Text(TEXT("Tow truck not included"), 30, 460, 23, Fade(Ink, .8f * A), false);
     float X = 30; for (int32 I = 0; X < W - 40; ++I) { const float B = 3 + I * 7 % 5 * 2; Q.Box(X, 492, B, 44, Pen, 0); X += B + 4 + I * 3 % 4 * 2; }
+}
+void SRaceHud::Roadside(FPage& P) const
+{
+    const AKart* Me = Mode->Player();
+    if (!Me || Mode->Paused() || Mode->Watching >= 0 || Mode->View == EView::Orbit) return;
+    // Keep the road, horizon and text sharp. Only peripheral rings separate. Never roll the camera.
+    const float Fog = Me->Smoke, Spirit = Me->Arak;
+    if (Fog <= 0 && Spirit <= 0) return;
+    const float Life = FMath::Max(Fog, Spirit);
+    const float A = FMath::Min(1.f, Life * 3.f) * FMath::Clamp(((Fog > 0 ? 1.65f : 2.4f) - Life) * 5, 0.f, 1.f);
+    FPage Q = P; Q.O = FVector2f::ZeroVector;
+    const float W = Q.Size.X / Q.S, H = Q.Size.Y / Q.S;
+    Q.Image(Pic(TEXT("Edge")), 0, 0, W, H, Fade(Fog > 0 ? Hex(0x9789C4) : Lagoon, .46f * A));
+    for (int32 J = 0; J < 10; ++J)
+    {
+        const float D = 76 + 38 * (J % 4), X = W * (J % 2 ? .89f : .11f) - D * .5f;
+        const float Y = H * (.13f + .17f * (J / 2)) - D * .5f + 9 * FMath::Sin(Since * 1.6f + J);
+        if (Fog > 0) Q.Box(X,Y,D,D,Fade(Sand,A*.24f),D*.5f);
+        else
+        {
+            Q.Ring(X-8,Y,D,D,Fade(Coral,.43f*A),D*.5f,5);
+            Q.Ring(X+8,Y,D,D,Fade(Lagoon,.55f*A),D*.5f,5);
+        }
+    }
+    ++P.L;
 }
 void SRaceHud::Tags(FPage& P) const
 {

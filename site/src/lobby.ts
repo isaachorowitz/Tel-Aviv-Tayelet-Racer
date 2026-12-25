@@ -11,7 +11,7 @@ const Hold = 8_000, TooLate = 3_000;
  * and when it starts by itself, or for a race until when it can be entered.
  */
 export type News = { n: number; players: number; free: boolean; quick: 0 | 1 | 2; starts: number };
-type Row = { code: number; players: number; free: number; quick: number; starts: number };
+type Row = { code: number; n: number; players: number; free: number; quick: number; starts: number };
 
 /** One object knows which rooms are open. It hands out their numbers, fills the public ones, and counts the races. No race passes through it. */
 export class Lobby extends DurableObject<Env> {
@@ -28,7 +28,7 @@ export class Lobby extends DurableObject<Env> {
 
   /** Rooms take themselves off the list. One that died without a word goes when its longest life is over. */
   private sweep(t: number) {
-    this.sql.exec("DELETE FROM rooms WHERE until < ?", t);
+    for (const r of this.sql.exec<{ code: number }>("DELETE FROM rooms WHERE until <= ? RETURNING code", t)) this.held.delete(r.code);
   }
 
   /** The address is kept only as a scrambled mark, and only while its rooms are open. */
@@ -58,7 +58,7 @@ export class Lobby extends DurableObject<Env> {
   }
 
   private row(code: number) {
-    return this.sql.exec<Row>("SELECT code, players, free, quick, starts FROM rooms WHERE code = ?", code).toArray()[0];
+    return this.sql.exec<Row>("SELECT code, n, players, free, quick, starts FROM rooms WHERE code = ? AND until > ?", code, Date.now()).toArray()[0];
   }
 
   async open(address: string, quicker?: Quicker) {
@@ -69,7 +69,7 @@ export class Lobby extends DurableObject<Env> {
   async quick(address: string, enters = false, like?: Partial<Setup>, quicker?: Quicker) {
     const whose = await this.mark(address), t = Date.now();
     // Somebody waiting comes before a race that is on. Then the fullest room first: it is more fun, and it leaves fewer rooms running.
-    for (const r of this.sql.exec<Row>("SELECT code, players, free, quick, starts FROM rooms WHERE quick BETWEEN 1 AND ?3 AND free AND until > ?1 AND (starts = 0 OR starts > ?1 + ?2) ORDER BY quick, players DESC, code", t, TooLate, enters ? 2 : 1).toArray()) {
+    for (const r of this.sql.exec<Row>("SELECT code, n, players, free, quick, starts FROM rooms WHERE quick BETWEEN 1 AND ?3 AND free AND until > ?1 AND (starts = 0 OR starts > ?1 + ?2) ORDER BY quick, players DESC, code", t, TooLate, enters ? 2 : 1).toArray()) {
       const held = (this.held.get(r.code) ?? []).filter((until) => until > t);
       this.held.set(r.code, held);
       if (r.players + held.length >= Limits.seats) continue;
@@ -87,7 +87,7 @@ export class Lobby extends DurableObject<Env> {
 
   news(code: string, k: News) {
     const id = Number(code), was = this.row(id);
-    if (!was) return;
+    if (!was || k.n <= was.n) return;
     if (k.players > was.players) this.held.get(id)?.splice(0, k.players - was.players);
     this.sql.exec("UPDATE rooms SET n = ?, players = ?, free = ?, quick = ?, starts = ? WHERE code = ? AND n < ?", k.n, k.players, k.free ? 1 : 0, k.quick, k.starts, id, k.n);
   }

@@ -22,6 +22,7 @@ public:
     void Note(const FString& Big, const FString& Small) { NoteBig = Big; NoteSmall = Small; NoteLeft = 3; }
     virtual int32 OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const override;
     virtual void Tick(const FGeometry& Geo, const double Now, const float Dt) override;
+    virtual FReply OnTouchStarted(const FGeometry& Geo, const FPointerEvent& E) override { return OnMouseButtonDown(Geo, E); }
     virtual FReply OnMouseButtonDown(const FGeometry& Geo, const FPointerEvent& E) override;
     virtual FReply OnMouseMove(const FGeometry& Geo, const FPointerEvent& E) override;
     virtual FReply OnKeyDown(const FGeometry& Geo, const FKeyEvent& E) override;
@@ -32,6 +33,8 @@ private:
     enum : int32 { Racing, MainMenu, Paused, Table, Picture, Friends, Lobby, Joining, Trouble };
     struct FHot { FSlateRect R; int32 Row, Choice; };
     struct FPage;
+    bool bGarage=false;
+    void Garage(FPage& P) const;
     void Menu(FPage& P) const; void Race(FPage& P) const; void PauseCard(FPage& P) const; void Results(FPage& P) const; void Card(FPage& P) const; void TallCard(FPage& P) const; void Logo(FPage& P, float X, float Y, float Px) const; void Mess(FPage& P) const; void Keys(FPage& P, float X, float Y) const;
     /** The controls along the bottom while driving. Each one goes once the player has used it, and they come back for somebody who is stuck. */
     enum EHint : int32 { Go, Reverse, Steer, Slide, UseItem, Back, HintCount };
@@ -40,6 +43,7 @@ private:
     void Act(int32 Row, int32 Choice); void Turn(int32 By); int32 Rows() const; void Refresh();
     int32 Screen() const;
     const FSlateBrush* Pic(const FString& Name) const;
+    const FSlateBrush* Portrait(int32 R) const;   // a face, when that driver has one
     // Shared by all screens.
     void Zone(const FPage& P, float X, float Y, float W, float H, int32 R, int32 C = -1) const;
     void Button(FPage& P, float X, float Y, float W, float H, int32 R, const FString& T, float Px, const FLinearColor& Fill, const FLinearColor& Ink) const;
@@ -51,6 +55,7 @@ private:
     bool Dusk() const; void NoLight(FPage& P, float X, float Y, float W, float H, float Px) const;
     FString CourseTitle(int32 I) const; TArray<FString> CourseTitles() const;
     // The race.
+    void Roadside(FPage& P) const;
     void Tags(FPage& P) const; void Schug(FPage& P) const; void Ticket(FPage& P) const;
     // With other people.
     enum class EAsk : uint8 { Quick, Create, Join, Leave, Racer, Name, Ready, Rules, Go, Again };

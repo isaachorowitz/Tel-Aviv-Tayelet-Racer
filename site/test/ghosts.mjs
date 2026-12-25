@@ -21,11 +21,11 @@ function at(c, along, side) {
   return { x: mix(c.x) - Math.sin(yaw) * side, y: mix(c.y) + Math.cos(yaw) * side, z: mix(c.z) + Centre, yaw };
 }
 
-const ask = (path) => fetch(`${site}/api/rooms${path}`, { method: "POST", body: '{"v":1}' }).then((r) => r.json());
+const ask = (path) => fetch(`${site}/api/rooms${path}`, { method: "POST", body: '{"v":2}' }).then((r) => r.json());
 async function ghost(i) {
   const room = code === "quick" ? (await ask("/quick")).code : code, name = `Ghost ${i + 1}`;
   if (!room) return console.log(`${name}: no room`);
-  const p = new Player(site, room, { racer: (i + 1) % 9, name }), done = new Set();
+  const p = new Player(site, room, { racer: (i + 1) % 10, name }), done = new Set();
   const karts = () => {
     const { grid, setup, at: signal, race } = p.start, c = courses[setup.course] ?? courses[0], t = Math.max(0, (Date.now() - signal) / 1000);
     return p.karts.map((k) => {

@@ -9,6 +9,6 @@ namespace Race::Counter
     void Step(float Dt, const TCHAR* State);
     /** "start" when a race begins, "finish" when the player crosses the line. */
     void Event(const TCHAR* What);
-    /** People playing at this moment, or 0 when not known. */
-    int32 Now();
+    /** Cached HUD text. Empty for disabled runs and browser builds with a DOM counter. */
+    const FString& Audience();
 }

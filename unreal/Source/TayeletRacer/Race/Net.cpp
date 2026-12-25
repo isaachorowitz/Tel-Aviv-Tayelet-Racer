@@ -30,10 +30,10 @@ namespace Race
 
 #pragma pack(push, 1)
     struct FHead { uint8 Kind = 1, Race = 0; uint16 Zero = 0; int32 Ms = 0; uint8 Count = 0, Pad[3]{}; };
-    struct FState { uint8 Kart, Flags; int8 Steer, Item; int32 P[3]; int16 Q[4], V[3], Turn; uint8 Left[4]; };
+    struct FState { uint8 Kart, Flags; int8 Steer, Item; int32 P[3]; int16 Q[4], V[3], Turn; uint8 Left[8]; };
     struct FNews { uint8 Kind = 2, Race = 0; uint16 Zero = 0; FItemEvent E; };
 #pragma pack(pop)
-    static_assert(sizeof(FHead) == 12 && sizeof(FState) == 36 && sizeof(FNews) == 32);
+    static_assert(sizeof(FHead) == 12 && sizeof(FState) == 40 && sizeof(FNews) == 32);
     enum : uint8 { Gas = 1, Brake = 2, Hand = 4, Put = 8, Home = 16, Ghostly = 32 };
 
     /** Another game's kart as last reported. */
@@ -43,7 +43,7 @@ namespace Race
     {
         FNet& N; TSharedPtr<IWebSocket> Socket; int32 Turn = 0;   // answers from an earlier socket carry an earlier turn and are ignored
         FString Base, Id = FGuid::NewGuid().ToString(EGuidFormats::DigitsLower), Want; bool bOpen = false, bWelcome = false, bStarted = false;
-        double Offset = 0, NextPing = 0, NextTry = 0, DroppedAt = 0, NextSend = 0, NextBack = 0, Touched = -1e9, StartsAt = 0, At = 0; int32 Pings = 0, Tries = 0, Race = -1;
+        double LastReply = 0, Offset = 0, NextPing = 0, NextTry = 0, DroppedAt = 0, NextSend = 0, NextBack = 0, Touched = -1e9, StartsAt = 0, At = 0; int32 Pings = 0, Tries = 0, Race = -1;
         TArray<TPair<double, double>> Trips; TArray<FPuppet> Puppets; TArray<uint8> Part;
         FString AutoRoom; int32 AutoWait = 2; bool bAutoGo = false;
         explicit FImpl(FNet& In) : N(In) {}
@@ -58,12 +58,15 @@ namespace Race
         }
         void Dial()
         {
-            Drop(); const int32 Mine = Turn; const FString Url = Base.Replace(TEXT("http"), TEXT("ws")) + FString::Printf(TEXT("/api/rooms/%s/ws?v=%d&enter=1&id=%s&racer=%d&name=%s"), *Want, NetVersion, *Id, N.Mode.Setup.Racer, *FGenericPlatformHttp::UrlEncode(N.Name));
+            Drop(); LastReply = FPlatformTime::Seconds(); const int32 Mine = Turn; const FString Url = Base.Replace(TEXT("http"), TEXT("ws")) + FString::Printf(TEXT("/api/rooms/%s/ws?v=%d&enter=1&id=%s&racer=%d&style=%d&name=%s"), *Want, NetVersion, *Id, N.Mode.Setup.Racer, N.Mode.Passport.Style(), *FGenericPlatformHttp::UrlEncode(N.Name));
             Socket = FWebSocketsModule::Get().CreateWebSocket(Url, TArray<FString>());
-            Socket->OnConnected().AddLambda([this, Mine] { if (Mine != Turn) return; bOpen = true; NextPing = 0; Pings = 0; Trips.Reset(); });
+            Socket->OnConnected().AddLambda([this, Mine] { if (Mine != Turn) return; bOpen = true; NextPing = 0; Pings = 0; Trips.Reset();
+                if (Base==Page::Home() && N.Mode.ClubToken.Len()==64)
+                    Socket->Send(FString::Printf(TEXT("{\"t\":\"club\",\"token\":\"%s\"}"),*N.Mode.ClubToken));
+            });
             Socket->OnConnectionError().AddLambda([this, Mine](const FString& Error) { if (Mine == Turn) { UE_LOG(LogTemp, Display, TEXT("RACE_NET no connection: %s"), *Error); Gone(0); } });
             Socket->OnClosed().AddLambda([this, Mine](int32 Code, const FString& Reason, bool) { if (Mine == Turn) { UE_LOG(LogTemp, Display, TEXT("RACE_NET closed %d %s"), Code, *Reason); Gone(Code); } });
-            Socket->OnMessage().AddLambda([this, Mine](const FString& S) { if (Mine == Turn) Said(S); });
+            Socket->OnMessage().AddLambda([this, Mine](const FString& S) { if (Mine == Turn) { LastReply = FPlatformTime::Seconds(); Said(S); } });
             Socket->OnBinaryMessage().AddLambda([this, Mine](const void* Data, SIZE_T Size, bool bLast)
             {
                 if (Mine != Turn) return; if (Part.Num() + Size > 4096) { Part.Reset(); return; }
@@ -124,16 +127,22 @@ namespace Race
             else if (T == TEXT("over"))
             {
                 if (int32(Num(TEXT("race"))) != Race || N.Now != EOnline::Racing) return;
-                const TArray<TSharedPtr<FJsonValue>>* R; if (J->TryGetArrayField(TEXT("results"), R)) for (const auto& V : *R) { const TSharedPtr<FJsonObject>* O; if (!V->TryGetObject(O)) continue; double K = -1, M = 0, H = 0; (*O)->TryGetNumberField(TEXT("k"), K); (*O)->TryGetNumberField(TEXT("ms"), M); (*O)->TryGetNumberField(TEXT("hits"), H); if (M > 0) Arrive(int32(K), M, int32(H)); }
-                // Nobody waits for the last rivals: they get the time they were on their way to.
-                for (int32 I = 0; I < N.Mode.Karts.Num(); ++I)
+                // A predicted crossing can disagree with the room at the cutoff.
+                // Only the shared finish table counts, including for computer rivals.
+                const TArray<TSharedPtr<FJsonValue>>* Results;
+                if (!J->TryGetArrayField(TEXT("results"), Results)) return;
+                for (auto& K : N.Mode.Karts) { K->bDone = K->bRemote = false; K->Finish = 0; K->Landed = 0; }
+                for (const auto& V : *Results)
                 {
-                    // Reckoned from the owner's last word, not from now: this game may have slept through the finish.
-                    AKart& K = *N.Mode.Karts[I]; if (K.Who >= 0 || K.bDone) continue; const FCourse& C = N.Mode.Course(); float From = N.Mode.RaceClock, Along = K.Along, Speed = K.Sim.Forward(), Side;
-                    if (K.bRemote && Puppets.IsValidIndex(I) && Puppets[I].At > 0) { const auto& U = Puppets[I]; From = float(U.At); Along = C.Along(U.P, K.Along, C.Length, Side); Speed = float(U.V.Size()); }
-                    K.bDone = true; K.Finish = From + FMath::Max(0.f, C.Length - 26.f - Along) / FMath::Max(12.f, Speed);
+                    const TSharedPtr<FJsonObject>* O;
+                    if (!V->TryGetObject(O)) continue;
+                    double K = -1, M = 0, H = 0;
+                    (*O)->TryGetNumberField(TEXT("k"), K);
+                    (*O)->TryGetNumberField(TEXT("ms"), M);
+                    (*O)->TryGetNumberField(TEXT("hits"), H);
+                    if (M > 0) Arrive(int32(K), M, int32(H));
                 }
-                N.Now = EOnline::Results; for (auto& K : N.Mode.Karts) K->bRemote = false;
+                N.Now = EOnline::Results;
             }
         }
         void Arrive(int32 I, double M, int32 Hits)
@@ -163,7 +172,7 @@ namespace Race
         static TArray<FGridSlot> Drawn(const FJsonObject& J)
         {
             TArray<FGridSlot> Grid; const TArray<TSharedPtr<FJsonValue>>* G; if (!J.TryGetArrayField(TEXT("grid"), G)) return Grid;
-            for (const auto& V : *G) { const TSharedPtr<FJsonObject>* O; if (!V->TryGetObject(O) || Grid.Num() >= MaxSeats) continue; FGridSlot& S = Grid.AddDefaulted_GetRef(); (*O)->TryGetNumberField(TEXT("seat"), S.Seat); (*O)->TryGetNumberField(TEXT("racer"), S.Racer); S.Racer = Racer(S.Racer); (*O)->TryGetStringField(TEXT("name"), S.Name); S.Name = Tidy(S.Name); }
+            for (const auto& V : *G) { const TSharedPtr<FJsonObject>* O; if (!V->TryGetObject(O) || Grid.Num() >= MaxSeats) continue; FGridSlot& S = Grid.AddDefaulted_GetRef(); (*O)->TryGetNumberField(TEXT("style"),S.Style); S.Style=FMath::Clamp(S.Style,0,63); (*O)->TryGetNumberField(TEXT("seat"), S.Seat); (*O)->TryGetNumberField(TEXT("racer"), S.Racer); S.Racer = Racer(S.Racer); (*O)->TryGetStringField(TEXT("name"), S.Name); S.Name = Tidy(S.Name); }
             return Grid;
         }
         /** Somebody took over a computer rival. The kart stays where it is and gets their face and name; the room's next message says when they drive it. */
@@ -179,7 +188,7 @@ namespace Race
             if (!Grid.ContainsByPredicate([this](const FGridSlot& S) { return S.Seat == N.Here.You; })) return;
             Race = int32(R); bStarted = true; N.Slots = MoveTemp(Grid); Puppets.Reset(); Puppets.SetNum(N.Slots.Num()); NextSend = 0; N.Now = EOnline::Racing; N.Here.bRaceOn = false;
             FRaceSetup S = Rules(J, N.Mode.Setup); for (const auto& X : N.Slots) if (X.Seat == N.Here.You) S.Racer = X.Racer; const int32 Field = S.Field; S.Field = N.Slots.Num();
-            N.Mode.Balagan->Seed = int32(Seed); N.Mode.Begin(S); N.Mode.Setup.Field = Field; Owners();
+            N.Mode.Balagan->Seed = int32(Seed); N.Mode.Begin(S); N.Mode.bRecordEligible = false; N.Mode.Setup.Field = Field; Owners();
         }
         bool Ours(int32 Seat) const
         {
@@ -221,6 +230,7 @@ namespace Race
                 U.P = FVector(S.P[0], S.P[1], S.P[2]) / 1000.; U.V = FVector(S.V[0], S.V[1], S.V[2]) / 100.; U.Q = FQuat(S.Q[0], S.Q[1], S.Q[2], S.Q[3]); if (U.Q.SizeSquared() < 1) U.Q = FQuat::Identity; U.Q.Normalize(); U.Turn = S.Turn / 1000.f;
                 U.In.Steer = S.Steer / 127.f; U.In.Throttle = S.Flags & Gas ? 1.f : 0.f; U.In.Brake = S.Flags & Brake ? 1.f : 0.f; U.In.Hand = (S.Flags & Hand) != 0;
                 K.Item = S.Item >= 0 && S.Item < int32(EItem::Count) ? S.Item : -1; K.ItemRoll = 0; K.Sim.Boost = S.Left[0] * .1f; K.Sim.SpinOut = S.Left[1] * .1f; K.Sim.SpinLeft = U.Turn * K.Sim.SpinOut; K.Shield = S.Left[2] * .1f; K.Schug = S.Left[3] * .1f;
+                K.Smoke = S.Left[4] * .1f; K.Arak = S.Left[5] * .1f; K.Ride = S.Left[6] * .1f; K.Mercy = S.Left[7] * .1f;
                 if (S.Flags & Ghostly) K.Ghost = FMath::Max(K.Ghost, .25f);
                 // Too old to follow. The kart is being driven on from here meanwhile, and is only moved when that has gone far wrong, to about where it must be by now.
                 if (const double Age = T - When; Age >= OldAfter && N.Mode.Phase >= EPhase::Race && !K.bDone)
@@ -300,6 +310,9 @@ namespace Race
             if (Code == TEXT("quick")) Quick(); else if (Code == TEXT("create")) Create(); else if (Code.Len()) Join(Code);
         }
         if (Now == EOnline::Off || Now == EOnline::Lost) return;
+        // A half-open socket can go silent without firing OnClosed. Pongs arrive every two seconds.
+        if (D.Socket && T - D.LastReply > 6.) D.Gone(0);
+        if (D.Tries && T - D.DroppedAt >= GiveUp) { D.End(TEXT("Connection lost. Rejoin the room or start a new race.")); return; }
         if (!D.Socket && D.Tries && T >= D.NextTry) D.Dial();
         if (D.bOpen && T >= D.NextPing) { D.NextPing = T + (D.Pings++ < 6 ? .15 : 2.); D.Text(FString::Printf(TEXT("{\"t\":\"ping\",\"c\":%.1f}"), Ms())); }
         Here.StartsIn = D.StartsAt > 0 && D.Trips.Num() ? FMath::Max(0.f, float((D.StartsAt - D.Server()) / 1000.)) : -1.f;
@@ -321,19 +334,22 @@ namespace Race
         if (Far > 7 || (U.Flags & Put && Far > .6)) { S.Pose.P = P; S.Pose.Q = Q; S.Last = S.Pose; S.V = V; S.W = FVector(0, 0, U.Turn); float Side; K.Along = Mode.Course().Along(P, K.Along, Far > 20 ? Mode.Course().Length : 26.f, Side); K.Side = Side; return; }
         // The springs keep it on the ground by themselves; only a real difference in height is made up.
         if (FMath::Abs(Off.Z) < .25) Off.Z = 0;
-        const double Near = 1 - FMath::Exp(-Dt * 8.), Quick = 1 - FMath::Exp(-Dt * 12.); S.Pose.P += Off * Near; S.V.X += (V.X - S.V.X) * Quick; S.V.Y += (V.Y - S.V.Y) * Quick; if (Off.Z != 0) S.V.Z += (V.Z - S.V.Z) * Quick;
+        // Ease small network jitter. Catch a real change of lane before the next contact.
+        const double Blend = FMath::Clamp((Far - .22) / 1.8, 0., 1.);
+        const double Near = 1 - FMath::Exp(-Dt * (6. + 7. * Blend)), Quick = 1 - FMath::Exp(-Dt * (10. + 5. * Blend)); S.Pose.P += Off * Near; S.V.X += (V.X - S.V.X) * Quick; S.V.Y += (V.Y - S.V.Y) * Quick; if (Off.Z != 0) S.V.Z += (V.Z - S.V.Z) * Quick;
         S.Pose.Q = FQuat::Slerp(S.Pose.Q, Q, Quick).GetNormalized(); S.W.Z += (U.Turn - S.W.Z) * Quick;
     }
     void FNet::Report(double At)
     {
         auto& D = *Do; const double T = FPlatformTime::Seconds(); if (Now != EOnline::Racing || !D.bOpen || At < -2 || T < D.NextSend) return; D.NextSend = FMath::Max(D.NextSend + SendGap, T - SendGap);
-        TArray<uint8, TInlineAllocator<320>> Out; Out.SetNumUninitialized(sizeof(FHead)); FHead H; H.Race = uint8(D.Race & 255); H.Ms = FMath::RoundToInt(At * 1000);
+        TArray<uint8, TInlineAllocator<336>> Out; Out.SetNumUninitialized(sizeof(FHead)); FHead H; H.Race = uint8(D.Race & 255); H.Ms = FMath::RoundToInt(At * 1000);
         for (int32 I = 0; I < Mode.Karts.Num(); ++I)
         {
             const AKart& K = *Mode.Karts[I]; if (K.bRemote) continue; const auto& S = K.Sim; FState X; X.Kart = uint8(I); X.Flags = (K.Input.Throttle > .3f ? Gas : 0) | (K.Input.Brake > .3f ? Brake : 0) | (K.Input.Hand ? Hand : 0) | (K.Ghost > 1.9f ? Put : 0) | (K.bDone ? Home : 0) | (K.Ghost > 0 ? Ghostly : 0);
             X.Steer = int8(FMath::RoundToInt(FMath::Clamp(K.Input.Steer, -1.f, 1.f) * 127)); X.Item = K.ItemRoll > 0 ? -1 : int8(K.Item); auto Small = [](double V) { return int16(FMath::Clamp(FMath::RoundToInt(V), -32767, 32767)); }; auto Tenths = [](float V) { return uint8(FMath::Clamp(FMath::CeilToInt(V * 10), 0, 255)); };
             for (int32 A = 0; A < 3; ++A) { X.P[A] = FMath::RoundToInt32(S.Pose.P[A] * 1000); X.V[A] = Small(S.V[A] * 100); } X.Q[0] = Small(S.Pose.Q.X * 32767); X.Q[1] = Small(S.Pose.Q.Y * 32767); X.Q[2] = Small(S.Pose.Q.Z * 32767); X.Q[3] = Small(S.Pose.Q.W * 32767); X.Turn = Small(S.W.Z * 1000);
-            X.Left[0] = Tenths(S.Boost); X.Left[1] = Tenths(S.SpinOut); X.Left[2] = Tenths(K.Shield); X.Left[3] = Tenths(K.Schug); Out.Append(reinterpret_cast<const uint8*>(&X), sizeof X); ++H.Count;
+            X.Left[0] = Tenths(S.Boost); X.Left[1] = Tenths(S.SpinOut); X.Left[2] = Tenths(K.Shield); X.Left[3] = Tenths(K.Schug);
+            X.Left[4] = Tenths(K.Smoke); X.Left[5] = Tenths(K.Arak); X.Left[6] = Tenths(K.Ride); X.Left[7] = Tenths(K.Mercy); Out.Append(reinterpret_cast<const uint8*>(&X), sizeof X); ++H.Count;
         }
         if (!H.Count) return; FMemory::Memcpy(Out.GetData(), &H, sizeof H); D.Socket->Send(Out.GetData(), Out.Num(), true);
     }

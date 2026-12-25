@@ -1,7 +1,7 @@
 import { look } from "./rooms";
 
 const Site = "https://tayelet.ziplyne.agency";
-const Title = "Join the Race · Tel Aviv Tayelet Racer", Line = "A friend is waiting to race you on the real Tel Aviv seafront. Free, in Chrome or Edge on a computer.";
+const Title = "Join the Race · Tel Aviv Tayelet Racer", Line = "A friend is waiting to race you on the real Tel Aviv seafront. Free in a supported browser or on Mac.";
 
 /**
  * The invite link. A computer goes straight to the race. Everyone else gets the front page as an invitation: phones, Safari, and the
@@ -24,7 +24,7 @@ export async function invite(request: Request, env: Env, path: string) {
     set('meta[property="og:title"]', Title); set('meta[name="description"], meta[property="og:description"]', Line);
     set('meta[property="og:url"]', `${Site}/r/${code}`);
     change.on('link[rel="canonical"]', { element: (e) => void e.setAttribute("href", `${Site}/r/${code}`) });
-    text(".lead", "A friend is waiting to race you along the real Tel Aviv seafront. Join on a computer: in Chrome or Edge, or with the Mac game.");
+    text(".lead", "A friend is waiting to race you along the real Tel Aviv seafront. Join in your browser or enter the room number on Mac.");
     // app.js reads the room here and sends the invite link instead of the plain one.
     change.on("html", { element: (e) => void e.setAttribute("data-room", code!) });
     change.on(".play .go", { element: (e) => { e.setAttribute("href", to); e.setInnerContent("Join the Race"); } });

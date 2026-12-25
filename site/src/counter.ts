@@ -39,7 +39,7 @@ export class Counter extends DurableObject<Env> {
     this.sql.exec(`INSERT INTO days(day, ${column}) VALUES(?, 1) ON CONFLICT(day) DO UPDATE SET ${column} = ${column} + 1`, day);
   }
 
-  beat(id: string, os: "mac" | "web", race: boolean, event: Event) {
+  beat(id: string, os: "mac" | "web" | "ios" | "android", race: boolean, event: Event) {
     const t = Date.now(), day = Tlv.format(t), before = this.live.get(id);
     if (before?.day !== day) {
       const row = this.sql.exec<{ last: string }>("SELECT last FROM players WHERE id = ?", id).toArray()[0];
@@ -60,7 +60,7 @@ export class Counter extends DurableObject<Env> {
     this.sweep(t);
     this.mark(day);
     this.keep(t);
-    return { now: this.live.size, next: every };
+    return { ...this.publicTotals(), next: every };
   }
 
   private mark(day: string) {
@@ -81,6 +81,17 @@ export class Counter extends DurableObject<Env> {
     return this.ctx.storage.kv.get<number>("total") ?? 0;
   }
 
+  private publicTotals() {
+    const players = this.total();
+    // Once storage stops admitting new IDs the recorded value is a lower bound.
+    return { now: this.live.size, players, capped: players >= MaxPlayers };
+  }
+
+  audience() {
+    this.sweep(Date.now());
+    return this.publicTotals();
+  }
+
   now() {
     this.sweep(Date.now());
     return this.live.size;
@@ -95,7 +106,7 @@ export class Counter extends DurableObject<Env> {
     const sums = this.sql.exec("SELECT TOTAL(opens) opens, TOTAL(starts) starts, TOTAL(finishes) finishes, TOTAL(downloads) downloads, MAX(peak) peak FROM days").one();
     const today = Tlv.format(Date.now());
     return {
-      now: this.live.size, racing: [...this.live.values()].filter((p) => p.race).length, players: this.total(), ...sums, today,
+      ...this.publicTotals(), racing: [...this.live.values()].filter((p) => p.race).length, ...sums, today,
       days: this.sql.exec("SELECT * FROM days ORDER BY day DESC LIMIT 60").toArray(),
     };
   }

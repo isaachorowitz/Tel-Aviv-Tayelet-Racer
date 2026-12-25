@@ -117,7 +117,7 @@ namespace Race
         const float Unwind = FMath::Clamp(1.f - Counter / .55f, 0.f, 1.f);
         const float Arc = .5f + (SlideSteer < 0 ? .5f + .32f * Unwind : .43f) * SlideSteer;
         const float Steering = FMath::Clamp(In.Steer * 1.04f, -.67f, .67f);
-        float Turn = Traction * Lock * (SlideDir ? SlideDir * Arc : Steering);
+        float Turn = Traction * Lock * (T.Lock / .47f) * (SlideDir ? SlideDir * Arc : Steering);
         if (!Grounded || In.Hand || SlideDir) Settle = 0;
         else if (In.Steer != 0) { Settle = 1.6f; RoadDir = FVector::ZeroVector; }
         else if (Settle > 0)

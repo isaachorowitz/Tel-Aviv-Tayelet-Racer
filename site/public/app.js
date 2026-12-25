@@ -1,25 +1,24 @@
 // On an invitation the link to send is the invitation itself.
-const room = document.documentElement.dataset.room, link = `https://tayelet.ziplyne.agency/${room ? `r/${room}` : ""}`, who = navigator.userAgent;
-const phone = /iPhone|iPad|Android/.test(who) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
-function send(go, words) {
+const room = document.documentElement.dataset.room, link = `https://tayelet.ziplyne.agency/${room ? `r/${room}` : ""}`;
+const touch = matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches);
+// The isolated game page checks the adapter, texture formats, memory and threading.
+const canStart = !!navigator.gpu?.requestAdapter && typeof WebAssembly === "object";
+function send(go) {
   go.href = room ? `/r/${room}` : "/";
-  go.textContent = words;
+  go.textContent = touch && navigator.share ? "Send to My Computer" : "Copy Link";
   go.addEventListener("click", async (e) => {
     e.preventDefault();
-    if (phone && navigator.share) return navigator.share({ title: document.title, url: link }).catch(() => {});
-    // Without permission to copy, the address itself goes on the button's place, ready to hold and copy.
+    if (touch && navigator.share) {
+      try { await navigator.share({ title: document.title, url: link }); return; }
+      catch (error) { if (error.name === "AbortError") return; }
+    }
     try { await navigator.clipboard.writeText(link); go.textContent = "Link Copied"; } catch {
-      const text = document.createElement("p"); text.className = "link"; text.textContent = link.slice(8).replace(/\/$/, ""); go.replaceWith(text);
+      const text = document.createElement("p"); text.className = "link"; text.textContent = link; go.replaceWith(text);
     }
   });
 }
-// The game needs a computer, so on a phone or tablet the button sends the link instead.
-if (phone) {
-  for (const other of document.querySelectorAll(".mac, .friends")) other.remove();
-  for (const needs of document.querySelectorAll(".needs")) needs.innerHTML = room ? "<li>Free</li><li>400 MB</li>" : "<li>Free</li><li>On a computer, in Chrome or Edge</li>";
-  for (const title of document.querySelectorAll(".way h2")) title.remove();
-  for (const go of document.querySelectorAll(".go")) send(go, navigator.share ? "Send to My Computer" : "Copy Link");
-  // The game cannot run here, but its film can. Nothing of it is fetched before the tap.
+if (touch) {
+  for (const mac of document.querySelectorAll(".mac")) mac.remove();
   const watch = document.getElementById("watch");
   watch.hidden = false;
   watch.querySelector(".clip").addEventListener("click", (e) => {
@@ -28,13 +27,34 @@ if (phone) {
     film.focus();
     film.play().catch(() => {});
   }, { once: true });
-} else if (/Safari\//.test(who) && !/Chrome|Chromium|Edg|OPR/.test(who)) {
-  // Safari can freeze on a game this size, so there the Mac game comes first and the link is for Chrome.
-  for (const other of document.querySelectorAll(".friends")) other.remove();
-  for (const ways of document.querySelectorAll(".ways")) {
-    const play = ways.querySelector(".play .go"), mac = ways.querySelector(".mac .go");
-    if (mac) { mac.classList.remove("plain"); play.classList.add("plain"); ways.prepend(mac.parentElement); }
-    send(play, "Copy Link");
+}
+if (!canStart) for (const friends of document.querySelectorAll(".friends")) friends.remove();
+for (const play of document.querySelectorAll(".way.play")) {
+  const needs = play.querySelector(".needs");
+  if (!canStart) {
+    const reason = document.createElement("li");
+    reason.className = "unsupported";
+    reason.textContent = "Open the full game on a computer with WebGPU.";
+    needs.replaceChildren(reason);
+    const share = play.querySelector(".go");
+    send(share);
+    if (!room) {
+      const quick = document.createElement("a");
+      quick.href = "/quick/";
+      quick.className = "go";
+      quick.textContent = "Quick Race";
+      share.before(quick);
+      share.classList.add("plain");
+      document.querySelector('.shortcuts a[href="/quick/"]')?.remove();
+    }
+  } else {
+    needs.innerHTML = "<li>Free</li><li>400 MB</li><li>" + (touch ? "Touch controls" : "WebGPU") + "</li>";
+    if (touch) {
+      const share = document.createElement("a");
+      share.className = "go plain share";
+      send(share);
+      needs.before(share);
+    }
   }
 }
 
@@ -43,15 +63,3 @@ navigator.keyboard?.getLayoutMap?.().then((keys) => {
   if (keys.get("KeyW") !== "z") return;
   for (const [i, key] of [...document.querySelectorAll(".keys kbd")].entries()) key.textContent = "ZQSD"[i];
 }).catch(() => {});
-
-// A lone player sees no count, as in the game.
-const pill = document.getElementById("now");
-async function count() {
-  if (document.hidden) return;
-  const n = await fetch("/api/now").then((r) => (r.ok ? r.json() : { now: 0 })).then((j) => j.now, () => 0);
-  pill.hidden = !(n > 1);
-  if (n > 1) pill.lastElementChild.textContent = `${n.toLocaleString("en-US")} Playing Now`;
-}
-count();
-setInterval(count, 60000);
-document.addEventListener("visibilitychange", count);

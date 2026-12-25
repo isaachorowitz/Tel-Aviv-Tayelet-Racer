@@ -1,9 +1,16 @@
 import { DurableObject } from "cloudflare:workers";
+import { clubIdentity, rankRace } from "./club";
 import type { News } from "./lobby";
+import { Racers } from "./roster";
 
-export const Version = 1;
+export const Version = 2;
 /** How many the game has. A quick race uses only the first courses, which come with the game: nobody should wait there for another download. */
-const Racers = 9, Courses = 4, QuickCourses = 3;
+const Courses = 10;
+const bundledCourse = (like?: number) => {
+  if (like !== undefined && Number.isInteger(like) && like >= 0 && like < Courses && like !== 3) return like;
+  const index = dice(Courses - 1);
+  return index < 3 ? index : index + 1; // Uman has a separate download.
+};
 /** The refusals, as WebSocket close codes. docs/multiplayer.md lists them for the game. */
 export const Refused = { old: 4001, full: 4002, none: 4003, off: 4004, limit: 4005, elsewhere: 4006 } as const;
 /**
@@ -12,6 +19,7 @@ export const Refused = { old: 4001, full: 4002, none: 4003, off: 4004, limit: 40
  */
 export const Near = { locationHint: "weur" } as const;
 
+const StateBytes = 40, Items = 22;
 const Second = 1_000, Minute = 60 * Second;
 export const Limits = {
   seats: 8, bytes: 2_048, guest: { messages: 60, bytes: 24_000 }, host: { messages: 90, bytes: 40_000 },
@@ -27,24 +35,27 @@ export type Quicker = Partial<Record<"race" | "life" | "idle" | "empty" | "keep"
 
 export type Setup = { course: number; balagan: boolean; sunset: boolean; level: number; field: number };
 /** `since` is the order of arrival. `gone` is when the connection was lost, 0 while it is there. `enters` is a game that can go into a race that is on, and understands when others do. */
-type Seat = { id: string; seat: number; racer: number; name: string; ready: boolean; since: number; gone: number; away: boolean; enters?: boolean };
-type Slot = { seat: number; racer: number; name: string };
+type Seat = { player?: string; style?: number; id: string; seat: number; racer: number; name: string; ready: boolean; since: number; gone: number; away: boolean; enters?: boolean };
+type Slot = { style?: number; seat: number; racer: number; name: string };
 type Result = { k: number; ms: number; hits: number };
 /** All that a room has to remember. It is saved whenever it changes, so a room put to sleep or moved to another machine goes on where it was. */
 type State = {
-  code: string; quick: boolean; quicker?: Quicker; opened: number; touched: number; empty: number; arrivals: number; news: number;
+  version: number; code: string; quick: boolean; quicker?: Quicker; opened: number; touched: number; empty: number; arrivals: number; news: number;
   state: "lobby" | "race" | "over"; setup: Setup; startsAt: number; host: number; seats: Seat[];
   race: number; at: number; seed: number; grid: Slot[]; done: Result[]; first: number; alone: number;
+  botDeadline?: number;
+  entrants?: Record<number, string>; // Public account ids only, never sent with a room snapshot.
+  ranked?: { id: string; ms: number; late: boolean }[];
 };
 /** One connection. `karts` has a bit for each kart this player may speak for. `messages` and `bytes` are what is left of the allowance. */
-type Link = { ws: WebSocket; id: string; seat: number; karts: number; hears: boolean; heard: number; at: number; messages: number; bytes: number };
+type Link = { checked?: boolean; ws: WebSocket; id: string; seat: number; karts: number; hears: boolean; heard: number; at: number; messages: number; bytes: number };
 
 const whole = (v: unknown, from: number, to: number, or: number) => (typeof v === "number" && Number.isInteger(v) && v >= from && v <= to ? v : or);
 const clean = (v: unknown) => (typeof v === "string" ? [...v.replace(/\p{C}/gu, "").trim()].slice(0, 12).join("") : "");
 const here = (p: Seat) => !p.gone && !p.away;
 const dice = (n: number) => Math.floor(Math.random() * n);
 /** A public race: a surprise, except for what the player who opened the room had chosen. A course that not every game has yet is not taken from them. */
-const surprise = (like: Partial<Setup> = {}): Setup => ({ course: whole(like.course, 0, QuickCourses - 1, dice(QuickCourses)), balagan: like.balagan ?? true, sunset: like.sunset ?? false, level: whole(like.level, 0, 2, 1), field: 8 });
+const surprise = (like: Partial<Setup> = {}): Setup => ({ course: bundledCourse(like.course), balagan: like.balagan ?? true, sunset: like.sunset ?? false, level: whole(like.level, 0, 2, 1), field: 8 });
 
 /** One object for each room. It passes messages on, keeps the clock and the seats, and knows nothing about karts beyond whose they are. */
 export class Room extends DurableObject<Env> {
@@ -64,6 +75,7 @@ export class Room extends DurableObject<Env> {
     this.ctx.blockConcurrencyWhile(async () => {
       const s = (this.s = this.ctx.storage.kv.get<State>("room"));
       if (!s) return;
+      if (s.version !== Version) return this.shut(Refused.old, "Update the game");
       if (this.env.ROOMS !== "on") return this.shut(Refused.off, "Rooms are off");
       this.alarmAt = (await this.ctx.storage.getAlarm()) ?? 0;
       for (const ws of this.ctx.getWebSockets()) {
@@ -82,7 +94,7 @@ export class Room extends DurableObject<Env> {
   open(code: string, quick: boolean, quicker?: Quicker, like?: Partial<Setup>) {
     const t = Date.now();
     this.s = {
-      code, quick, quicker, opened: t, touched: t, empty: t, arrivals: 0, news: 0, state: "lobby", setup: quick ? surprise(like) : { course: 0, balagan: true, sunset: false, level: 1, field: 8 },
+      version: Version, code, quick, quicker, opened: t, touched: t, empty: t, arrivals: 0, news: 0, state: "lobby", setup: quick ? surprise(like) : { course: 0, balagan: true, sunset: false, level: 1, field: 8 },
       startsAt: 0, host: -1, seats: [], race: 0, at: 0, seed: 0, grid: [], done: [], first: 0, alone: 0,
     };
     this.told = "";
@@ -94,7 +106,11 @@ export class Room extends DurableObject<Env> {
   override async fetch(request: Request) {
     const s = this.s, q = new URL(request.url).searchParams, id = q.get("id") ?? "", t = Date.now();
     const no = (why: number) => new Response(null, { status: 409, headers: { "X-Refused": String(why) } });
+    if (q.get("v") !== String(Version)) return no(Refused.old);
     if (!s) return no(Refused.none);
+    if (this.expired(t)) { await this.shut(Refused.none, "This room has closed"); return no(Refused.none); }
+    // An alarm can be late. Never let a join reclaim an expired reservation.
+    if (this.release(t)) this.turn();
     let p = s.seats.find((x) => x.id === id);
     const back = p;
     if (!p) {
@@ -104,6 +120,7 @@ export class Room extends DurableObject<Env> {
       s.seats.push(p);
     }
     if (!back || s.state === "lobby") { p.racer = whole(Number(q.get("racer") ?? 0), 0, Racers - 1, p.racer); if (!s.quick) p.name = clean(q.get("name")); }
+    if (!back || s.state === "lobby") p.style = whole(Number(q.get("style")), 0, 63, 0);
     const old = this.linkOf(p.seat);
     if (old) this.cut(old, Refused.elsewhere, "Joined somewhere else");
     const { 0: theirs, 1: ours } = new WebSocketPair();
@@ -114,18 +131,24 @@ export class Room extends DurableObject<Env> {
     const racing = s.state === "race" && s.grid.some((g) => g.seat === p.seat);
     p.gone = 0; p.away = racing;
     if (racing) this.say(ours, this.startMessage());
+    if (back && s.state === "over" && s.grid.some((g) => g.seat === p.seat)) this.say(ours, this.results());
     const entered = !back && p.enters && this.enter(p, ours);
     s.touched = t;
     this.turn();
     // A newcomer has to know its own seat, from the room message, before it can find itself on the grid.
     if (entered) this.say(ours, this.startMessage());
+    if (racing && s.state === "race") {
+      // A running game ignores a repeated start for the same race. Catch it up before "back".
+      if (s.quick && p.enters) this.say(ours, JSON.stringify({ t: "grid", race: s.race, grid: s.grid }));
+      for (const d of s.done) this.say(ours, JSON.stringify({ t: "done", race: s.race, ...d }));
+    }
     return new Response(null, { status: 101, webSocket: theirs });
   }
 
   override webSocketMessage(ws: WebSocket, m: string | ArrayBuffer) {
     const l = this.links.get(ws), s = this.s;
     if (!l || !s) return;
-    const t = Date.now(), size = typeof m === "string" ? m.length : m.byteLength;
+    const t = Date.now(), size = typeof m === "string" ? (m.length > Limits.bytes ? m.length : new TextEncoder().encode(m).length) : m.byteLength;
     if (size > Limits.bytes || !this.allowed(l, l.seat === s.host ? Limits.host : Limits.guest, t, size)) { this.lose(l, Refused.limit, "Too much"); return; }
     if (typeof m === "string") this.hear(l, m, t);
     else this.pass(s, l, m, t);
@@ -137,13 +160,33 @@ export class Room extends DurableObject<Env> {
   private pass(s: State, l: Link, m: ArrayBuffer, t: number) {
     if (s.state !== "race" || t < s.at - Limits.early) return;
     const b = new Uint8Array(m), n = b.length;
-    if (n < 12 || b[1] !== (s.race & 255)) return;
+    if (n < 12 || b[1] !== (s.race & 255) || b[2] || b[3]) return;
+    const data = new DataView(m);
     if (b[0] === 1) {
-      if (!b[8] || b[8] > Limits.seats || n !== 12 + 36 * b[8]) return;
+      if (!b[8] || b[8] > Limits.seats || n !== 12 + StateBytes * b[8] || b[9] || b[10] || b[11]) return;
+      const ms = data.getInt32(4, true), previous = this.last.get(l.seat);
+      if (ms < -Limits.early || ms > t - s.at + Limits.early || (previous && ms < new DataView(previous).getInt32(4, true))) return;
+      let seen = 0;
+      for (let i = 12; i < n; i += StateBytes) {
+        const k = b[i]!, item = data.getInt8(i + 3);
+        if (k >= s.grid.length || !(l.karts & (1 << k)) || (seen & (1 << k)) || item < -1 || item >= Items) return;
+        seen |= 1 << k;
+      }
+      // Invalid traffic must never keep a silent host in charge.
       l.heard = t;
-      for (let i = 12; i < n; i += 36) if (b[i]! > 7 || !((l.karts >> b[i]!) & 1)) return;
       this.last.delete(l.seat); this.last.set(l.seat, m);
-    } else if (b[0] !== 2 || n !== 32 || b[5]! > 7 || !((l.karts >> b[5]!) & 1)) return;
+    } else {
+      if (b[0] !== 2 || n !== 32 || b[4]! > 5 || b[5]! >= s.grid.length || !(l.karts & (1 << b[5]!)) || b[7]! >= Items) return;
+      if ((b[6] !== 255 && b[6]! >= s.grid.length) || (b[10] !== 255 && b[10]! >= s.grid.length)) return;
+      // The five floats include world coordinates and values converted to integers by the game.
+      for (let i = 12; i < n; i += 4) if (!(Math.abs(data.getFloat32(i, true)) <= 16_777_216)) return;
+      if (b[4] === 1) {
+        // Boosts, shields and self-applied effects never emit Hit. Contact sends seconds, direction and outcome.
+        const seconds = data.getFloat32(12, true), direction = data.getFloat32(16, true), outcome = data.getFloat32(20, true);
+        if ([3, 4, 10, 12, 13, 15].includes(b[7]!) || seconds <= 0 || seconds > 10 || Math.abs(direction) !== 1 || ![0, 1, 2].includes(outcome)) return;
+      }
+      if (b[4] === 5 && (b[11]! > 2 || (b[11] === 1 && b[10] === 255))) return;
+    }
     for (const o of this.links.values()) if (o !== l && o.hears) try { o.ws.send(m); } catch { /* It is closing, and its close event does the rest. */ }
   }
 
@@ -161,15 +204,30 @@ export class Room extends DurableObject<Env> {
     try { m = JSON.parse(text); } catch { return; }
     const s = this.s!, p = s.seats.find((x) => x.seat === l.seat);
     if (!m || typeof m !== "object" || !p) return;
-    if (m.t === "ping") { if (typeof m.c === "number") this.say(l.ws, JSON.stringify({ t: "pong", c: m.c, s: t })); return; }
+    if (m.t === "club") {
+      // One check per socket. A delayed response cannot enroll a spectator or a late replacement.
+      if (!s.quick || s.state !== "lobby" || l.checked || typeof m.token !== "string" || !/^[a-f0-9]{64}$/.test(m.token)) return;
+      l.checked = true;
+      this.ctx.waitUntil(clubIdentity(this.env, m.token).then(id => {
+        if (id && this.s === s && this.links.get(l.ws) === l && s.state === "lobby" && s.seats.includes(p)) {
+          p.player = id;
+          this.save();
+        }
+      }).catch(() => {}));
+      return;
+    }
+    if (m.t === "ping") { if (Number.isFinite(m.c)) this.say(l.ws, JSON.stringify({ t: "pong", c: m.c, s: t })); return; }
     const lobby = s.state === "lobby", rules = lobby && !s.quick && s.host === l.seat;
     if (m.t === "me" && lobby) {
+      const { racer, name, ready } = p;
       p.racer = whole(m.racer, 0, Racers - 1, p.racer);
       if (typeof m.name === "string" && !s.quick) p.name = clean(m.name);
       if (typeof m.ready === "boolean") p.ready = m.ready;
+      if (racer === p.racer && name === p.name && ready === p.ready) return;
     } else if (m.t === "set" && rules && m.setup && typeof m.setup === "object") {
       const to = m.setup as Record<string, unknown>, was = s.setup, yes = (v: unknown, or: boolean) => (typeof v === "boolean" ? v : or);
       s.setup = { course: whole(to.course, 0, Courses - 1, was.course), balagan: yes(to.balagan, was.balagan), sunset: yes(to.sunset, was.sunset), level: whole(to.level, 0, 2, was.level), field: whole(to.field, 1, 8, was.field) };
+      if (was.course === s.setup.course && was.balagan === s.setup.balagan && was.sunset === s.setup.sunset && was.level === s.setup.level && was.field === s.setup.field) return;
     } else if (m.t === "go" && rules) {
       this.start(t);
     } else if (m.t === "done" && s.state === "race" && m.race === s.race && t >= s.at) {
@@ -177,12 +235,16 @@ export class Room extends DurableObject<Env> {
       if (k < 0 || !ms || !((l.karts >> k) & 1) || s.done.some((d) => d.k === k)) return;
       const d = { k, ms, hits: whole(m.hits, 0, 9_999, 0) };
       s.done.push(d);
+      const id = s.entrants?.[l.seat];
+      if (id && p.player === id && !p.away && s.grid[k]?.seat === l.seat && ms >= 15000 && Math.abs(ms - (t - s.at)) <= 3500)
+        s.ranked?.push({ id, ms, late: false });
       // Only a person who crossed the line starts the last minute, not a kart the host drove for them.
       if (s.grid[k]!.seat === l.seat) s.first ||= t;
       this.tell(JSON.stringify({ t: "done", race: s.race, ...d }), l);
     } else if (m.t === "back" && p.away) {
       // First where everyone is. The host's message also says where this player's own kart was driven to.
       for (const [seat, was] of this.last) if (seat !== l.seat) try { l.ws.send(was); } catch { /* It is closing. */ }
+      this.last.delete(l.seat);
       p.away = false; l.heard = t;
     } else if (m.t === "again" && s.state === "over") {
       s.state = "lobby"; s.startsAt = 0; s.grid = [];
@@ -213,19 +275,21 @@ export class Room extends DurableObject<Env> {
     if (!open.length) return false;
     // Best is the rival with the face they picked: then nobody sees a driver change. A kart in the middle of the grid gives them somebody to pass and somebody to hold off.
     const middle = (k: number) => Math.abs(k - s.grid.length / 2), k = open.find((x) => s.grid[x]!.racer === p.racer) ?? open.sort((a, b) => middle(a) - middle(b))[0]!;
-    s.grid[k] = { seat: p.seat, racer: p.racer, name: p.name };
+    s.grid[k] = { seat: p.seat, racer: p.racer, name: p.name, style: p.style };
     p.away = true;
     this.tell(JSON.stringify({ t: "grid", race: s.race, grid: s.grid }), this.links.get(but));
     return true;
   }
 
   private start(t: number) {
-    const s = this.s!, racers = new Set(s.seats.map((p) => p.racer)), people: Slot[] = s.seats.map(({ seat, racer, name }) => ({ seat, racer, name }));
+    const s = this.s!, racers = new Set(s.seats.map((p) => p.racer)), people: Slot[] = s.seats.map(({ seat, racer, name, style }) => ({ seat, racer, name, ...(style ? { style } : {}) }));
     const others = Array.from({ length: Racers }, (_, r) => r).filter((r) => !racers.has(r)), mix = <T>(a: T[]) => { for (let i = a.length - 1; i > 0; --i) { const j = dice(i + 1); [a[i], a[j]] = [a[j]!, a[i]!]; } return a; };
     mix(others);
     const rivals = others.slice(0, Math.max(0, s.setup.field - people.length)).map((racer) => ({ seat: -1, racer, name: "" }));
     s.state = "race"; s.race += 1; s.at = t + this.wait("lead"); s.seed = 1 + dice(2 ** 31 - 2); s.startsAt = 0;
-    s.grid = mix([...people, ...rivals]); s.done = []; s.first = s.alone = 0;
+    s.entrants = {}; s.ranked = [];
+    if (s.quick) for (const p of s.seats) if (p.player) s.entrants[p.seat] = p.player;
+    s.grid = mix([...people, ...rivals]); s.done = []; s.first = s.alone = 0; delete s.botDeadline;
     this.last.clear();
     this.tell(this.startMessage());
     this.ctx.waitUntil(this.lobby().race("online").catch(() => {}));
@@ -235,11 +299,20 @@ export class Room extends DurableObject<Env> {
     return JSON.stringify({ t: "start", race, at, seed, setup, grid });
   }
 
-  private finish(t: number) {
+  private results() {
     const s = this.s!, results: Result[] = [...s.done].sort((a, b) => a.ms - b.ms);
     s.grid.forEach((_, k) => { if (!s.done.some((d) => d.k === k)) results.push({ k, ms: 0, hits: 0 }); });
-    this.tell(JSON.stringify({ t: "over", race: s.race, results }));
+    return JSON.stringify({ t: "over", race: s.race, results });
+  }
+
+  private finish(t: number) {
+    const s = this.s!;
+    this.tell(this.results());
     s.state = "over"; s.touched = t;
+    const results = s.ranked;
+    delete s.ranked; delete s.entrants;
+    if (s.quick && results && results.length >= 2 && new Set(results.map(p => p.id)).size === results.length)
+      this.ctx.waitUntil(rankRace(this.env, [s.code, s.opened, s.race].join("_"), s.at, results, s.setup.course).catch(() => {}));
     this.last.clear();
     if (s.first) this.ctx.waitUntil(this.lobby().race("onlineDone").catch(() => {}));
   }
@@ -263,11 +336,30 @@ export class Room extends DurableObject<Env> {
       s.alone = there.length ? 0 : s.alone || t;
       const held = s.seats.some((p) => s.grid.some((g) => g.seat === p.seat));
       // With nobody there and nobody home yet, everyone may be back in a second: a hidden tab, or a room that moved.
-      if (there.length ? there.every(over) : s.first || !held || t >= s.alone + this.wait("keep")) this.finish(t);
+      if (there.length && there.every(over)) {
+        // Give moving computer racers a short chance to report their actual finish.
+        // Without this every viewer extrapolates from a different network sample.
+        const frame = this.last.get(s.host);
+        let running = false;
+        if (frame) {
+          const bytes = new Uint8Array(frame);
+          for (let i = 12; i < bytes.length; i += StateBytes) {
+            const k = bytes[i]!;
+            const speed = Math.hypot(new DataView(frame).getInt16(i + 24, true), new DataView(frame).getInt16(i + 26, true));
+            if (speed >= 100 && s.grid[k]?.seat === -1 && !s.done.some(d => d.k === k)) running = true;
+          }
+        }
+        if (running) s.botDeadline ||= t + 10 * Second;
+        // A room restart clears the last packets, but not the recorded deadline.
+        const pending = s.grid.some((g,k) => g.seat === -1 && !s.done.some(d => d.k === k));
+        if (!pending || !s.botDeadline || t >= s.botDeadline) this.finish(t);
+      } else if (!there.length) {
+        if (s.botDeadline ? t >= s.botDeadline : s.first || !held || t >= s.alone + this.wait("keep")) this.finish(t);
+      } else if (!s.first) delete s.botDeadline;
     }
     // The host's game drives the computer rivals, so in a race it has to be someone who is in it.
     const able = s.state === "race" ? this.racing().sort((a, b) => a.since - b.since) : present, host = s.seats.find((p) => p.seat === s.host);
-    if (!host || !here(host)) s.host = able[0]?.seat ?? host?.seat ?? s.seats[0]?.seat ?? -1;
+    if (!able.some((p) => p.seat === s.host)) s.host = able[0]?.seat ?? host?.seat ?? s.seats[0]?.seat ?? -1;
     this.own();
     const players = s.seats.map((p) => ({ seat: p.seat, racer: p.racer, name: p.name, ready: p.ready, away: !here(p) }));
     for (const l of this.links.values()) this.say(l.ws, JSON.stringify({ t: "room", code: s.code, public: s.quick, you: l.seat, host: s.host, state: s.state, setup: s.setup, startsAt: s.startsAt, players }));
@@ -309,6 +401,7 @@ export class Room extends DurableObject<Env> {
   /** The one alarm is set for the next thing that can happen by itself. Every one of them ends in a change that takes it off this list, and the room's own end is always on it. */
   private plan() {
     const s = this.s!, next = [s.opened + this.wait("life")];
+    if (s.state === "race" && s.botDeadline) next.push(s.botDeadline);
     if (s.empty) next.push(s.empty + this.wait("empty"));
     for (const p of s.seats) if (p.gone) next.push(p.gone + this.wait("keep"));
     if (s.state === "race") { next.push(s.at + this.wait("race")); if (s.first) next.push(s.first + this.wait("rest")); if (s.alone) next.push(s.alone + this.wait("keep")); }
@@ -320,15 +413,35 @@ export class Room extends DurableObject<Env> {
     this.ctx.storage.setAlarm(at);
   }
 
+  private expired(t: number) {
+    const s = this.s!;
+    return t >= s.opened + this.wait("life") || (s.empty && t >= s.empty + this.wait("empty")) || (s.state !== "race" && t >= s.touched + this.wait("idle"));
+  }
+
+  private release(t: number) {
+    const s = this.s!, stay = s.seats.filter((p) => !p.gone || t < p.gone + this.wait("keep"));
+    if (stay.length === s.seats.length) return false;
+    for (const p of s.seats) if (!stay.includes(p)) this.last.delete(p.seat);
+    s.seats = stay;
+    // Return expired public seats to the bot pool, even when all eight started as people.
+    // Announce the vacancy first so a reused seat number still changes the driver's identity.
+    if (s.quick && s.state === "race" && stay.every((p) => p.enters)) {
+      let changed = false;
+      for (const g of s.grid) if (g.seat >= 0 && !stay.some((p) => p.seat === g.seat)) { g.seat = -1; changed = true; }
+      if (changed) this.tell(JSON.stringify({ t: "grid", race: s.race, grid: s.grid }));
+    }
+    return true;
+  }
+
   override async alarm() {
     this.alarmAt = 0;
     const s = this.s, t = Date.now();
     if (!s) return;
     if (this.env.ROOMS !== "on") return this.shut(Refused.off, "Rooms are off");
-    if (t >= s.opened + this.wait("life") || (s.empty && t >= s.empty + this.wait("empty")) || (s.state !== "race" && t >= s.touched + this.wait("idle"))) return this.shut(Refused.none, "This room has closed");
-    const stay = s.seats.filter((p) => !p.gone || t < p.gone + this.wait("keep")), left = stay.length < s.seats.length;
-    s.seats = stay;
+    if (this.expired(t)) return this.shut(Refused.none, "This room has closed");
+    const left = this.release(t);
     if (s.state === "race" && (t >= s.at + this.wait("race") || (s.first && t >= s.first + this.wait("rest")))) { this.finish(t); this.turn(); }
+    else if (s.state === "race" && s.botDeadline && t >= s.botDeadline) this.turn();
     else if (s.startsAt && t >= s.startsAt) { this.start(t); this.turn(); }
     else if (left || (s.alone && s.state === "race" && t >= s.alone + this.wait("keep"))) this.turn();
     else this.plan();
@@ -350,9 +463,9 @@ export class Room extends DurableObject<Env> {
 
   /** Tells the lobby, only when something it needs has changed. */
   private report() {
-    const s = this.s!, spare = this.spare().length;
-    // A public room is open while it gathers, after a race, and, for games that can, early in a race.
-    const k: Omit<News, "n"> = { players: spare ? Limits.seats - spare : s.seats.length, free: this.free() >= 0, quick: !s.quick ? 0 : s.state !== "race" ? 1 : spare ? 2 : 0, starts: spare ? s.at + this.wait("enter") : s.startsAt }, words = JSON.stringify(k);
+    const s = this.s!, spare = this.racing().length ? this.spare().length : 0;
+    // A public room is open while it gathers and, for games that can, early in a race.
+    const k: Omit<News, "n"> = { players: spare ? Limits.seats - spare : s.seats.length, free: this.free() >= 0, quick: !s.quick ? 0 : s.state === "lobby" ? 1 : spare ? 2 : 0, starts: spare ? s.at + this.wait("enter") : s.startsAt }, words = JSON.stringify(k);
     if (words === this.told) return;
     this.told = words;
     this.ctx.waitUntil(this.lobby().news(s.code, { ...k, n: ++s.news }).catch(() => {}));

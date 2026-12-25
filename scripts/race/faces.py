@@ -12,7 +12,7 @@ def stage(cam,look,lens,w,h):
 def shot(p): bpy.context.scene.render.filepath=str(p);bpy.ops.render.render(write_still=True);print('FACE',p.name,flush=True)
 if kind=='cast':
     CAST=json.loads((OUT/'cast.json').read_text())
-    for w in ('Savta','Shuki','Avi','Motti','Gila','Dudu','Noga','Kobi'):
+    for w in some or ('Savta','Shuki','Avi','Motti','Gila','Dudu','Noga','Kobi','Coalition','Podium','Defectors','SoloLane','Ticket','Detour'):
         bpy.ops.wm.read_factory_settings(use_empty=True);bpy.ops.import_scene.gltf(filepath=CAST[w]);arm=next(o for o in bpy.data.objects if o.type=='ARMATURE');mesh=max((o for o in bpy.data.objects if o.type=='MESH'),key=lambda o:len(o.data.polygons))
         if arm.animation_data: arm.animation_data_clear()
         pb=arm.pose.bones;A=arm.matrix_world.to_3x3().normalized();Ai=A.inverted()

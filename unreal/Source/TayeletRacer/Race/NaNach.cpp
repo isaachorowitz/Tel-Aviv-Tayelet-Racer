@@ -68,13 +68,16 @@ public:
         if (A->bBalaganOn())
         {
             // The phrase runs from right to left, and so do its five places.
-            const float Y = Z.Y - 40 * S; static const FSlateRoundedBoxBrush Plate(FLinearColor::White, 14.f); const FVector2f Q(548 * S, 62 * S); FSlateDrawElement::MakeBox(Out, L, Geo.ToPaintGeometry(Q, FSlateLayoutTransform(FVector2f(Mid, Y) - Q * .5f)), &Plate, ESlateDrawEffect::None, FLinearColor(.0015f, .018f, .030f, .90f)); if (Full <= 0) for (int32 I = 0; I < 5; ++I) { const bool Got = A->Have >> I & 1; const float P = A->Pop[I], X = Mid + (2 - I) * 104 * S; FLinearColor C = Got ? FMath::Lerp(Hue(I), FLinearColor::White, .22f) : FLinearColor(.80f, .86f, .88f, .62f); Pic(Words[I], X, Y - 10 * S * FMath::Sin(P * PI), 100 * S * (1 + .35f * P), Got ? FMath::Lerp(C, FLinearColor::White, P) : C); }
+            const float Edge = A->Mode->bTouch ? Mid : Mid-704*S;
+            const float Y=A->Mode->bTouch ? Z.Y-40*S : (Z.Y*.5f+205*S);
+            const float Unit=S*(A->Mode->bTouch ? 1.f : .64f);
+             static const FSlateRoundedBoxBrush Plate(FLinearColor::White, 14.f); const FVector2f Q(548 * Unit, 62 * Unit); FSlateDrawElement::MakeBox(Out, L, Geo.ToPaintGeometry(Q, FSlateLayoutTransform(FVector2f(Edge, Y) - Q * .5f)), &Plate, ESlateDrawEffect::None, FLinearColor(.0015f, .018f, .030f, .90f)); if (Full <= 0) for (int32 I = 0; I < 5; ++I) { const bool Got = A->Have >> I & 1; const float P = A->Pop[I], X = Edge + (2 - I) * 104 * Unit; FLinearColor C = Got ? FMath::Lerp(Hue(I), FLinearColor::White, .22f) : FLinearColor(.80f, .86f, .88f, .62f); Pic(Words[I], X, Y - 10 * S * FMath::Sin(P * PI), 100 * Unit * (1 + .55f * P), Got ? FMath::Lerp(C, FLinearColor::White, P) : C); }
         }
         if (Full > 0)
         {
             // It lands with the clash of the song, then moves up and bounces out the seconds that are left.
             const float T = FullFor - Full, In = FMath::Clamp(T / .16f, 0.f, 1.f), Up = FMath::SmoothStep(1.3f, 1.75f, T), Out_ = FMath::Clamp(Full / .3f, 0.f, 1.f); const float W = FMath::Lerp(1020.f, 760.f, Up) * S * (2.2f - 1.2f * In) * (1 + .055f * Kick), Y = Z.Y * .175f;
-            if (A->Said <= 0 && A->Mode->CallLeft <= 0) Pic(TEXT("Van"), Mid, Y, W, FLinearColor(1, 1, 1, In * Out_), 1.6f * FMath::Sin(Beat * PI)); for (int32 I = 0; I < 5; ++I) { const float U = FMath::Clamp((Full - I * FullFor / 5) / (FullFor / 5), 0.f, 1.f); Pic(Words[4 - I], Mid + (I - 2) * 104 * S, Z.Y - 40 * S - 5 * S * Kick, 104 * S, FMath::Lerp(FLinearColor(1, 1, 1, .25f), Hue(4 - I), U)); }
+            if (A->Said <= 0 && A->Mode->CallLeft <= 0) Pic(TEXT("Van"), Mid, Y, W, FLinearColor(1, 1, 1, In * Out_), 1.6f * FMath::Sin(Beat * PI)); for (int32 I = 0; I < 5; ++I) { const float U = FMath::Clamp((Full - I * FullFor / 5) / (FullFor / 5), 0.f, 1.f); Pic(Words[4 - I], (A->Mode->bTouch ? Mid : Mid-704*S) + (I - 2) * (A->Mode->bTouch?104:66) * S, (A->Mode->bTouch?Z.Y - 40*S:Z.Y*.5f+205*S) - 5 * S * Kick, 104 * S, FMath::Lerp(FLinearColor(1, 1, 1, .25f), Hue(4 - I), U)); }
         }
         // What the crowd sings: under the big words at full Na Nach, and beside the road when it is only the radio.
         if (const TCHAR* Line = A->Singing(); Line && A->Mode->CallLeft <= 0 && (Full <= 0 || A->Said <= 0))
@@ -184,7 +187,7 @@ void ANaNach::Set(ARaceMode* InMode, bool bRace)
     for (int32 I = 0; I < MaxPaper; ++I) Paper->UpdateInstanceTransform(I, Away, true); for (int32 I = 0; I < MaxTokens; ++I) Tokens->UpdateInstanceTransform(I, Away, true); for (int32 I = 0; I < 16; ++I) Hoppers->UpdateInstanceTransform(I, Away, true); Paper->MarkRenderStateDirty(); Tokens->MarkRenderStateDirty(); Hoppers->MarkRenderStateDirty();
     if (!bRace) return; bHint = !Dial; Label = 7;
     // A note every hundred and forty metres, now left, now right, and never where everybody drives anyway.
-    if (Mode->Setup.bBalagan) for (float A = 150; A < C.Length - 120; A += 140) { const FSpot X = C.At(A); const float Room = X.Half - 1.1f; float S = (Spots.Num() & 1 ? 1.f : -1.f) * FMath::Lerp(.25f, .85f, FMath::Frac(Spots.Num() * .618f + .2f)) * Room; if (FMath::Abs(S - X.Line) < .8f) S = -S; Spots.Add({A, S}); }
+    if (Mode->Setup.bBalagan) for (float A = 150; A < C.Length - 120; A += 140) { if (Quiet(C,A)) continue; const FSpot X = C.At(A); const float Room = X.Half - 1.1f; float S = (Spots.Num() & 1 ? 1.f : -1.f) * FMath::Lerp(.25f, .85f, FMath::Frac(Spots.Num() * .618f + .2f)) * Room; if (FMath::Abs(S - X.Line) < .8f) S = -S; Spots.Add({A, S}); }
 }
 FName ANaNach::Station() const { return Dial ? FName(Dials[Dial].Tune) : FName(Mode->Setup.bBalagan ? TEXT("Music_Balagan") : TEXT("Music_Pure")); }
 void ANaNach::Tune(FName What) { if (Playing == What) return; if (What == TEXT("NaNach_Song")) SongAt = FPlatformTime::Seconds(); Playing = What; Mode->Audio->Music(What); }

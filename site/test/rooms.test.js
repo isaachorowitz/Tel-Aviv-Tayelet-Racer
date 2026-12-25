@@ -12,9 +12,9 @@ const site = process.env.SITE ?? "http://127.0.0.1:8799";
 /** A test's own home or office, so the limits for each address do not mix. */
 function place() {
   const headers = { "X-Test-Address": newId() }, all = [];
-  const ask = (path, b = {}, on = site) => fetch(`${on}/api/rooms${path}`, { method: "POST", headers, body: JSON.stringify({ v: 1, ...b }) });
+  const ask = (path, b = {}, on = site) => fetch(`${on}/api/rooms${path}`, { method: "POST", headers, body: JSON.stringify({ v: 2, ...b }) });
   return {
-    headers, ask, look: (code) => fetch(`${site}/api/rooms/${code}?v=1`, { headers }),
+    headers, ask, look: (code) => fetch(`${site}/api/rooms/${code}?v=2`, { headers }),
     room: async (quicker) => (await ask("", { quicker }).then((r) => r.json())).code,
     quick: async (enter = false, quicker, like = "") => (await ask(`/quick?${enter ? "enter=1" : ""}${like}`, { quicker }).then((r) => r.json())).code,
     join: (code, o = {}, on = site) => { const p = new Player(on, code, { headers, ...o }); all.push(p); return p.until("arrival", () => p.room || p.closed); },
@@ -33,6 +33,39 @@ const kinds = (p) => p.log.map((m) => (Buffer.isBuffer(m) ? "state" : m.t));
 
 // On a busy computer the short waits below run over when everything goes at once: AT_ONCE=1 takes the tests one by one.
 describe("rooms", { concurrency: Number(process.env.AT_ONCE) || true }, () => {
+  test("players get one result for a moving rival behind the last human", async (t) => {
+    const { at, all: [a, b] } = await race(2, {}, { field: 3 });
+    t.after(at.end);
+    const rival = a.start.grid.findIndex(g => g.seat === -1);
+    a.tell([{ k: a.kart }, { k: rival, v: 22 }]);
+    await b.until("rival in motion", () => b.bin.length);
+    b.done(83000); a.done(83100);
+    await b.until("last player finished", () => b.log.some(m => m.t === "done" && m.k === a.kart));
+    assert.equal(b.over, null);
+    a.done(84999, rival);
+    await b.until("shared times", () => a.over && b.over);
+    assert.deepEqual(a.over, b.over);
+    assert.equal(b.over.results.find(d => d.k === rival).ms, 84999);
+  });
+  test("a moving rival keeps its finish window through a full reconnect", async t => {
+    const { at, code, all: [a,b] } = await race(2, {}, { field: 3 });
+    t.after(at.end);
+    const k = a.start.grid.findIndex(g => g.seat === -1);
+    a.tell([{ k:a.kart }, { k, v:21 }]);
+    await b.until("rival", () => b.bin.length);
+    b.done(70000); a.done(70200);
+    await b.until("human finish", () => b.log.some(m => m.t === "done" && m.k === a.kart));
+    a.ws.close(); b.ws.close();
+    await b.until("connections closed", () => a.closed && b.closed);
+    const back = await at.join(code, {id:a.id});
+    await back.until("room recovered", () => back.over || back.start);
+    assert.equal(back.over,null);
+    back.say({t:"back"});
+    await back.until("bot restored", () => back.karts.includes(k) && !back.seat.away);
+    back.done(72100,k);
+    await back.until("results", () => back.over);
+    assert.equal(back.over.results.find(r => r.k === k).ms,72100);
+  });
   test("a private room: arriving, rules, names, start, finish and again", async () => {
     const at = place(), code = await at.room({ lead: 300 });
     assert.match(code, /^[1-9]\d{4}$/);
@@ -42,7 +75,7 @@ describe("rooms", { concurrency: Number(process.env.AT_ONCE) || true }, () => {
       players: [{ seat: 0, racer: 2, name: "Noa the Long", ready: false, away: false }, { seat: 1, racer: 0, name: "Dan", ready: false, away: false }] });
     assert.deepEqual(await at.look(code).then((r) => r.json()), { open: true, players: 2 });
     b.say({ t: "set", setup: { field: 1 } }); b.say({ t: "go" }); b.ws.send("not json"); b.ws.send("null"); b.say({ t: "me", ready: true, racer: 9 }); b.say({ t: "me", racer: 8 });
-    a.say({ t: "set", setup: { course: 3, sunset: true, level: 9, field: 5 } }); a.say({ t: "set", setup: { course: 4 } });
+    a.say({ t: "set", setup: { course: 3, sunset: true, level: 9, field: 5 } }); a.say({ t: "set", setup: { course: 10 } });
     await a.until("rules and readiness", () => a.room.setup.course === 3 && a.room.players[1].racer === 8);
     assert.deepEqual(a.room.setup, { course: 3, balagan: true, sunset: true, level: 1, field: 5 }); assert.equal(a.room.players[1].ready, true); assert.equal(a.start, null);
     a.say({ t: "ping", c: 12.5 }); await a.until("pong", () => a.log.some((m) => m.t === "pong"));
@@ -67,11 +100,16 @@ describe("rooms", { concurrency: Number(process.env.AT_ONCE) || true }, () => {
 
   test("refusals say why", async () => {
     const at = place(), code = await at.room(), free = await at.look("10000").then((r) => (r.status === 404 ? "10000" : "10001"));
-    assert.equal((await at.join(code, { v: 2 })).closed, 4001); assert.equal((await at.join(free)).closed, 4003);
+    for (const path of ["", "/quick"]) {
+      const old = await at.ask(path, { v: 1 }); assert.equal(old.status, 426); assert.deepEqual(await old.json(), { refused: 4001 });
+    }
+    const lookup = await fetch(`${site}/api/rooms/${code}?v=1`, { headers: at.headers });
+    assert.equal(lookup.status, 426); assert.deepEqual(await lookup.json(), { refused: 4001 });
+    assert.equal((await at.join(code, { v: 1 })).closed, 4001); assert.equal((await at.join(code, { v: 3 })).closed, 4001); assert.equal((await at.join(free)).closed, 4003);
     assert.equal((await at.look(free)).status, 404); assert.equal((await at.ask("", { v: 7 })).status, 426);
     for (const body of ["", "[]", "{}"]) assert.equal((await fetch(`${site}/api/rooms`, { method: "POST", headers: at.headers, body })).status, 400);
     assert.equal((await fetch(`${site}/api/rooms`, { method: "POST", body: "x".repeat(400) })).status, 413); assert.equal((await fetch(`${site}/api/rooms`)).status, 405);
-    assert.equal((await fetch(`${site}/api/rooms/1234/ws?v=1`)).status, 404); assert.equal((await fetch(`${site}/api/rooms/${code}/ws?v=1&id=${newId()}`)).status, 426);
+    assert.equal((await fetch(`${site}/api/rooms/1234/ws?v=2`)).status, 404); assert.equal((await fetch(`${site}/api/rooms/${code}/ws?v=2&id=${newId()}`)).status, 426);
     // Another website is turned away before anything opens. The game's page and a native game are not.
     const from = (Origin) => ({ headers: { ...at.headers, Origin } });
     for (const bad of ["https://example.com", "null", "https://tayelet.ziplyne.agency.example.com", "http://tayelet.ziplyne.agency.example.com"]) assert.equal((await at.join(code, from(bad))).closed, 1006, bad);
@@ -104,6 +142,49 @@ describe("rooms", { concurrency: Number(process.env.AT_ONCE) || true }, () => {
     b.send(ok); await a.until("the good one", () => a.bin.length); await wait(150); assert.deepEqual(a.bin, [ok]); assert.equal(b.closed, 0); at.end();
   });
 
+  test("v2 relays the eleven new items and timers and drops malformed, stale and foreign packets", async (t) => {
+    const at = place(), code = await at.room({ lead: 0 }); t.after(at.end);
+    const a = await at.join(code, { racer: 9 }), b = await at.join(code, { racer: 16 });
+    a.say({ t: "me", racer: 21 }); a.say({ t: "me", racer: 22 });
+    a.say({ t: "set", setup: { field: 2, course: 3 } }); a.say({ t: "go" });
+    await b.until("race", () => b.start && b.room.state === "race");
+    assert.equal(b.start.setup.course, 3); assert.equal(b.start.grid[a.kart].racer, 21);
+    assert.equal(b.start.grid[b.kart].racer, 16);
+    const good = state(1, 100, [{ k: a.kart, item: 14, smoke: 11, arak: 22, ride: 33, mercy: 44 }]);
+    assert.equal(good.length, 52); assert.deepEqual([...good.subarray(48)], [11, 22, 33, 44]);
+    a.send(good);
+    const uses = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].map((index) => item(1, a.kart, index));
+    for (const use of uses) { assert.equal(use.length, 32); a.send(use); }
+    for (const [offset, value] of [[1, 2], [2, 1], [4, 6], [5, b.kart], [6, 2], [7, 22], [10, 254]]) {
+      const bad = Buffer.from(uses[0]); bad[offset] = value; a.send(bad);
+    }
+    for (const v of [NaN, Infinity, -Infinity, 1e30]) for (const offset of [12, 16, 20, 24, 28]) {
+      const bad = Buffer.from(uses[1]); bad.writeFloatLE(v, offset); a.send(bad);
+    }
+    const hit = item(1, a.kart, 14); hit[4] = 1; hit[6] = b.kart; hit.writeFloatLE(2.4, 12); hit.writeFloatLE(-1, 16);
+    for (const [offset, value] of [[12, -1], [12, 900], [16, 0], [20, 3]]) {
+      const bad = Buffer.from(hit); bad.writeFloatLE(value, offset); a.send(bad);
+    }
+    const boost = Buffer.from(hit); boost[7] = 13; a.send(boost); a.send(hit);
+    a.send(good.subarray(0, 48)); a.send(uses[0].subarray(0, 31));
+    a.send(state(1, 99, [{ k: a.kart }])); a.send(state(1, 200, [{ k: a.kart }, { k: a.kart }]));
+    for (const index of [-2, 22]) a.send(state(1, 200, [{ k: a.kart, item: index }]));
+    const end = state(1, 201, [{ k: a.kart }]); a.send(end);
+    await b.until("end marker", () => b.bin.at(-1)?.equals(end));
+    assert.deepEqual(b.bin, [good, ...uses, hit, end]);
+    b.ws.send("א".repeat(1025)); await b.until("UTF-8 byte limit", () => b.closed); assert.equal(b.closed, 4005);
+  });
+
+  test("foreign state cannot keep a silent host in charge, and a reconnect recovers missed results", async (t) => {
+    const { all: [a, b], at, code } = await race(2); t.after(at.end); b.drive();
+    const fake = setInterval(() => a.send(state(1, Date.now() - a.start.at, [{ k: b.kart }])), 150);
+    t.after(() => clearInterval(fake));
+    await b.until("new host", () => b.room.host === b.room.you && b.room.players[0].away);
+    a.leave(); b.done(); await b.until("results", () => b.over);
+    const again = await at.join(code, { id: a.id }); assert.deepEqual(again.over, b.over);
+    assert.equal(again.room.state, "over"); assert.equal(again.room.host, b.room.you);
+  });
+
   test("somebody quiet for 2.5 seconds is driven by the host, and comes back in the right order", async () => {
     const { all: [a, b, c], at } = await race(3, {}, { field: 4 });
     [a, b, c].forEach((p) => p.drive()); await wait(600); const rival = a.start.grid.findIndex((g) => g.seat === -1);
@@ -118,7 +199,7 @@ describe("rooms", { concurrency: Number(process.env.AT_ONCE) || true }, () => {
     a.say({ t: "back" }); await a.until("back", () => !a.seat.away);
     const news = a.log.slice(was), room = news.findIndex((m) => m.t === "room"), first = news.slice(0, room);
     assert.equal(first.length, 2); assert.ok(first.every(Buffer.isBuffer));
-    assert.ok(first.some((m) => m[8] === 3 && [0, 1, 2].some((i) => m[12 + 36 * i] === a.kart)), "the host's last word on a's own kart"); assert.ok(first.some((m) => m[8] === 1 && m[12] === c.kart));
+    assert.ok(first.some((m) => m[8] === 3 && [0, 1, 2].some((i) => m[12 + 40 * i] === a.kart)), "the host's last word on a's own kart"); assert.ok(first.some((m) => m[8] === 1 && m[12] === c.kart));
     assert.equal(a.room.host, 1); a.drive(); await c.until("a's kart from a", () => c.bin.at(-1)[8] === 1 && c.bin.at(-1)[12] === a.kart);
     // The host may finish the race for somebody who is away. That does not keep the others, or hurry them.
     c.park(); await a.until("c away", () => a.room.players[2].away); b.done(5, c.kart); await a.until("c's kart done", () => a.log.some((m) => m.t === "done")); assert.equal(a.over, null);
@@ -175,6 +256,23 @@ describe("rooms", { concurrency: Number(process.env.AT_ONCE) || true }, () => {
     await a.until("idle", () => a.closed, 4000); assert.equal(a.closed, 4003); await b.until("old", () => b.closed, 4000); assert.equal(b.closed, 4003); clearInterval(pings); await wait(200); assert.equal((await at.look(idle)).status, 404);
   });
 
+  test("repeated unchanged settings cannot hold a lobby open or flood peers", async (t) => {
+    const at = place(); t.after(at.end);
+    const code = await at.room({ idle: 900 }), a = await at.join(code), b = await at.join(code);
+    await a.until("both seats", () => a.room.players.length === 2);
+    b.say({ t: "ping", c: 1 }); await b.until("initial pong", () => b.log.some((m) => m.t === "pong"));
+    const count = b.log.length;
+    const timer = setInterval(() => {
+      if (a.ws.readyState !== 1) return;
+      a.say({ t: "me", ready: false }); a.say({ t: "set", setup: { course: 0 } });
+    }, 100);
+    t.after(() => clearInterval(timer));
+    await wait(1500);
+    assert.equal(b.log.length, count);
+    assert.equal((await at.look(code)).status, 404);
+    await b.until("idle expiry", () => b.closed, 1500); assert.equal(b.closed, 4003); assert.equal(a.closed, 4003);
+  });
+
   test("a lobby that slept remembers everyone", async () => {
     const at = place(), code = await at.room({ lead: 0 }), a = await at.join(code, { name: "Noa", racer: 3 }), b = await at.join(code, { name: "Dan", racer: 4 });
     a.say({ t: "set", setup: { course: 1, field: 3 } }); b.say({ t: "me", ready: true }); await wait(14_000); const n = a.log.length;
@@ -205,7 +303,15 @@ describe("rooms", { concurrency: Number(process.env.AT_ONCE) || true }, () => {
       assert.match(html, /og:title" content="Join the Race/); assert.match(html, /og:image" content="https:\/\/tayelet\.ziplyne\.agency\/card\.jpg/); assert.match(html, new RegExp(`og:url" content="https://tayelet.ziplyne.agency/r/${code}"`)); assert.equal(html.match(new RegExp(`href="/play/\\?room=${code}"`, "g")).length, 2); assert.match(r.headers.get("content-security-policy"), /script-src 'self'/);
     }
     for (const path of ["/r/99999", "/r/abc", "/r/"]) { const r = await open(path, "chrome"), html = await r.text(); if (path === "/r/99999" && r.status === 302) continue; assert.equal(r.status, 404, path); assert.match(html, /This race has closed/); assert.match(html, /href="\/play\/"/); assert.doesNotMatch(html, /data-room/); }
-    for (const who of ["safari", "phone"]) assert.equal(new URL((await open(`/play/?room=${code}`, who)).headers.get("location")).pathname, `/r/${code}`, who); assert.equal(new URL((await open("/play/?room=../x", "safari")).headers.get("location")).pathname, "/");
+    // The local R2 bucket may be empty. Every browser must reach the same loader without a redirect.
+    for (const path of [`/play/?room=${code}`, "/play/?room=../x"]) {
+      const chrome = await open(path, "chrome");
+      assert.ok([200, 404].includes(chrome.status)); assert.equal(chrome.headers.get("cross-origin-embedder-policy"), "require-corp");
+      for (const who of ["safari", "phone"]) {
+        const r = await open(path, who); assert.equal(r.status, chrome.status, who); assert.equal(r.headers.get("location"), null, who);
+        assert.equal(r.headers.get("cross-origin-embedder-policy"), "require-corp", who);
+      }
+    }
   });
 
   test("a restart keeps the seats, and ROOMS off closes everything", async () => {
@@ -242,7 +348,7 @@ describe("public rooms", { concurrency: 1 }, () => {
     assert.equal(was[b.kart].racer, b.start.grid[b.kart].racer, "the rival with the face they picked"); assert.equal(a.start.grid[c.kart].racer, 1);
     // Until its game is there the host drives the kart, and tells it where. Then it is the newcomer's.
     assert.ok(a.karts.includes(b.kart)); a.drive(15, (k) => ({ k, x: 100 + k })); await wait(200); assert.equal(b.bin.length, 0);
-    b.say({ t: "back" }); await b.until("its own kart, where the host had it", () => !b.seat.away && b.bin.length); assert.equal(b.bin[0].readInt32LE(12 + 36 * a.karts.concat(b.kart).sort((x, y) => x - y).indexOf(b.kart) + 4), (100 + b.kart) * 1000);
+    b.say({ t: "back" }); await b.until("its own kart, where the host had it", () => !b.seat.away && b.bin.length); assert.equal(b.bin[0].readInt32LE(12 + 40 * a.karts.concat(b.kart).sort((x, y) => x - y).indexOf(b.kart) + 4), (100 + b.kart) * 1000);
     await a.until("one kart less", () => !a.karts.includes(b.kart)); b.drive(15, (k) => ({ k, x: 500 })); const from = a.bin.length; await a.until("b's driving", () => a.bin.slice(from).some((m) => m[12] === b.kart));
     c.say({ t: "back" }); c.drive(); await wait(100); const later = await at.quick(true); assert.equal(later, code, "the next one is sent here too"); const old = await at.quick(false, { empty: 100 }); assert.notEqual(old, code, "a game that cannot enter is not");
     a.done(); b.done(1200); c.done(1300); for (const p of [a, b, c]) await p.until("the end", () => p.over); assert.deepEqual(a.over.results.slice(0, 3).map((r) => r.k), [a.kart, b.kart, c.kart]); at.end(); await wait(500);
@@ -256,9 +362,49 @@ describe("public rooms", { concurrency: 1 }, () => {
     to.end(); const { at: own, code, all } = await race(1, {}, { field: 8 }); all[0].drive(); const f = await own.join(code, { enter: true }); await wait(200); assert.equal(f.start, null); own.end();
   });
 
+  test("a reconnect receives grid changes and finishes missed while offline", async (t) => {
+    const at = place(); t.after(at.end);
+    const [code, a] = await fresh(at, { lead: 0 }), b = await at.join(code, { enter: true });
+    a.say({ t: "me", ready: true }); b.say({ t: "me", ready: true });
+    await a.until("start", () => a.start && a.room.state === "race"); a.drive(); b.leave();
+    await a.until("seat reserved", () => a.room.players[1].away);
+    const c = await at.join(code, { enter: true, racer: 9 }); await c.until("grid", () => c.start);
+    c.say({ t: "back" }); await c.until("driving", () => !c.seat.away); c.drive(); c.done(1234);
+    await a.until("finish", () => a.log.some((m) => m.t === "done" && m.k === c.kart));
+    const again = await at.join(code, { id: b.id, enter: true });
+    await again.until("missed finish", () => again.log.some((m) => m.t === "done" && m.k === c.kart && m.ms === 1234));
+    assert.deepEqual(again.log.find((m) => m.t === "grid").grid, a.start.grid);
+    assert.equal(again.seat.away, true); again.say({ t: "back" }); await again.until("resumed", () => !again.seat.away);
+    at.end(); await wait(500);
+  });
+
+  test("a full public grid releases the expired driver's seat and skips completed races", async (t) => {
+    const at = place(); t.after(at.end);
+    const [code, host] = await fresh(at, { lead: 0, keep: 400 }), all = [host];
+    for (let i = 1; i < 8; ++i) all.push(await at.join(code, { enter: true, racer: i }));
+    for (const p of all) p.say({ t: "me", ready: true });
+    await Promise.all(all.map((p) => p.until("full grid", () => p.start && p.room.state === "race")));
+    for (const p of all) p.drive();
+    const kart = host.kart, next = all[1]; host.leave();
+    await next.until("host migration", () => next.room.host === next.room.you);
+    assert.equal((await at.join(code, { enter: true })).closed, 4002);
+    await next.until("vacant kart", () => next.start.grid[kart].seat === -1 && next.room.players.length === 7);
+    for (let i = 0; i < 50 && !(await at.look(code).then((r) => r.json())).open; ++i) await wait(10);
+    assert.equal(await at.quick(true), code);
+    const joined = await at.join(code, { enter: true, racer: 9 }); await joined.until("start", () => joined.start);
+    assert.equal(joined.kart, kart); assert.equal(joined.seat.away, true);
+    joined.say({ t: "back" }); await joined.until("control", () => !joined.seat.away);
+    await next.until("handoff", () => !next.karts.includes(kart)); assert.equal(next.start.grid[kart].racer, 9);
+    for (const p of [...all.slice(1), joined]) p.done();
+    await next.until("over", () => next.over); joined.leave();
+    await next.until("vacancy after finish", () => next.room.players.length === 7);
+    assert.notEqual(await at.quick(true, { empty: 100 }), code);
+    at.end(); await wait(500);
+  });
+
   test("a new public room is set up like its first player's menu", async () => {
     const at = place(), seen = []; for (const like of ["&course=2&balagan=0&sunset=1&level=2", "&course=3&balagan=1&sunset=0&level=7"]) { await wait(600); const code = await at.quick(true, { empty: 100 }, like), p = await at.join(code, { enter: true }); seen.push(p.room.setup); p.leave(); await wait(600); }
-    assert.deepEqual(seen[0], { course: 2, balagan: false, sunset: true, level: 2, field: 8 }); assert.ok(seen[1].course < 3); assert.equal(seen[1].level, 1); at.end();
+    assert.deepEqual(seen[0], { course: 2, balagan: false, sunset: true, level: 2, field: 8 }); assert.ok([0,1,2,4,5,6,7,8,9].includes(seen[1].course)); assert.equal(seen[1].level, 1); at.end();
   });
 
   test("two people looking for a race in the same instant meet, and nine need two rooms", async () => {
@@ -267,7 +413,7 @@ describe("public rooms", { concurrency: 1 }, () => {
     await a.until("each other", () => a.room.players.length === 2); assert.equal(a.room.public, true); assert.deepEqual(a.room.players.map((p) => p.name), ["", ""]);
     const planned = a.room.startsAt; assert.ok(planned - Date.now() > 8_000 && planned - Date.now() <= 10_000);
     a.say({ t: "go" }); a.say({ t: "set", setup: { field: 2 } }); a.say({ t: "me", name: "Noa", ready: true }); await b.until("a ready", () => b.room.players.some((p) => p.ready)); assert.equal(b.room.state, "lobby"); assert.equal(b.room.players.some((p) => p.name), false);
-    b.say({ t: "me", ready: true }); await b.until("a start at once", () => b.start); assert.equal(b.start.grid.length, 8); assert.ok(b.start.setup.course < 3 && b.start.grid.every((g) => g.racer >= 0 && g.racer < 9)); assert.ok(Math.abs(b.start.at - Date.now() - 7200) < 300); assert.equal(new Set(b.start.grid.map((g) => g.racer)).size, 8);
+    b.say({ t: "me", ready: true }); await b.until("a start at once", () => b.start); assert.equal(b.start.grid.length, 8); assert.ok([0,1,2,4,5,6,7,8,9].includes(b.start.setup.course) && b.start.grid.every((g) => g.racer >= 0 && g.racer < 22)); assert.ok(Math.abs(b.start.at - Date.now() - 7200) < 300); assert.equal(new Set(b.start.grid.map((g) => g.racer)).size, 8);
     const nine = Array.from({ length: 9 }, place), where = await Promise.all(nine.map((p) => p.quick())), all = await Promise.all(nine.map((p, i) => p.join(where[i])));
     assert.ok(all.every((p) => !p.closed)); assert.ok(new Set(where).size >= 2); assert.ok(!where.includes(codes[0]), "a race that is on is not offered to a game that cannot enter it");
     const first = all[0]; await first.until("its own start", () => first.start, 12_000); assert.ok(Date.now() - first.room.startsAt > 0);

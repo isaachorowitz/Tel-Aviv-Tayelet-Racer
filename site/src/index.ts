@@ -3,13 +3,15 @@ import stats from "./stats.html";
 import { play } from "./play";
 import { invite } from "./invite";
 import { lobby, rooms } from "./rooms";
+import { club, clubReport } from "./club";
+export { Club } from "./club";
 export { Counter } from "./counter";
 export { Lobby } from "./lobby";
 export { Room } from "./room";
 
 const Id = /^[0-9a-f]{32}$/;
 const Events = ["", "open", "start", "finish"] as const;
-const Off = { now: 0, next: 3600 };
+const Off = { available: false, next: 3600 };
 
 function json(body: unknown, init: ResponseInit = {}) {
   return Response.json(body, { ...init, headers: { "Cache-Control": "no-store", ...init.headers } });
@@ -25,16 +27,19 @@ async function beat(request: Request, env: Env) {
   const b = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const event = Events.find((e) => e === b?.e);
   if (typeof b?.id !== "string" || !Id.test(b.id) || event === undefined) return json({ error: "Bad beat" }, { status: 400 });
-  return json(await counter(env).beat(b.id, b.os === "web" ? "web" : "mac", b.s === "race", event));
+  const os = b.os === "web" || b.os === "ios" || b.os === "android" ? b.os : "mac";
+  return json(await counter(env).beat(b.id, os, b.s === "race", event));
 }
 
 /** How many are playing, for the public page. One answer is shared by everyone for 15 seconds. */
-async function now(request: Request, env: Env, ctx: ExecutionContext) {
-  if (env.COUNT !== "on") return json({ now: 0 });
-  const key = new Request(new URL("/api/now", request.url));
+async function now(request: Request, env: Env, ctx: ExecutionContext, audience: boolean) {
+  if (request.method !== "GET") return json({ error: "GET only" }, { status: 405, headers: { Allow: "GET" } });
+  if (env.COUNT !== "on") return audience ? json(Off, { status: 503 }) : json({ now: 0 });
+  const key = new Request(new URL(audience ? "/api/audience" : "/api/now", request.url));
   const kept = await caches.default.match(key);
   if (kept) return kept;
-  const answer = json({ now: await counter(env).now() }, { headers: { "Cache-Control": "public, max-age=15" } });
+  if (!(await env.BEATS.limit({ key: address(request) })).success) return json({ error: "Too many" }, { status: 429 });
+  const answer = json(audience ? await counter(env).audience() : { now: await counter(env).now() }, { headers: { "Cache-Control": "public, max-age=15" } });
   ctx.waitUntil(caches.default.put(key, answer.clone()));
   return answer;
 }
@@ -58,6 +63,7 @@ async function figures(request: Request, env: Env, path: string) {
   // LOCAL exists only in .dev.vars, which is never deployed, for looking at the page on this machine.
   const local = (env as { LOCAL?: string }).LOCAL === "yes";
   if (!local && !(await signedIn(request, env))) return new Response("Sign in needed", { status: 403, headers: { "Cache-Control": "no-store" } });
+  if (path === "/stats/club") return clubReport(request, env);
   if (path === "/stats/data") {
     const [all, online] = await Promise.all([counter(env).figures(), lobby(env).figures()]), days = new Map(online.days.map((d) => [d.day, d]));
     return json({ ...all, ...online, days: all.days.map((d) => ({ online: 0, onlineDone: 0, ...d, ...days.get(d.day as string) })) });
@@ -69,8 +75,9 @@ async function figures(request: Request, env: Env, path: string) {
 export default {
   async fetch(request, env, ctx) {
     const path = new URL(request.url).pathname.replace(/(.)\/$/, "$1");
+    if (path.startsWith("/api/club/")) return club(request, env, path.slice("/api/club/".length));
     if (path === "/api/beat") return beat(request, env);
-    if (path === "/api/now") return now(request, env, ctx);
+    if (path === "/api/now" || path === "/api/audience") return now(request, env, ctx, path === "/api/audience");
     if (path === "/download") return download(request, env, ctx);
     if (path === "/api/rooms" || path.startsWith("/api/rooms/")) return rooms(request, env, path);
     if (path === "/r" || path.startsWith("/r/")) return invite(request, env, path);

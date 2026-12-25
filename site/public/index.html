@@ -22,23 +22,25 @@
 <link rel="preload" href="/rubik760.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/rubik450.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
+<script src="/quick/audience.js" defer></script>
 <script src="/app.js" defer></script>
 </head>
 <body>
+<output class="now" id="audience">Counting players…</output>
 <header class="hero">
   <picture>
     <source media="(max-width: 760px) and (min-height: 500px)" srcset="/hero-phone.webp">
     <img class="shot" src="/hero.webp" width="2560" height="1440" alt="Savta Shosh, in a teal headscarf and sunglasses, at the wheel of her go-kart on the promenade" fetchpriority="high">
   </picture>
-  <p class="now" id="now" hidden><i></i><span></span></p>
   <div class="start">
     <div class="name">
     <h1><span class="over"><span>Tel Aviv</span><span lang="he" dir="rtl">טיילת תל אביב</span></span>Tayelet Racer</h1>
     <svg class="waves" viewBox="0 0 340 22" preserveAspectRatio="none" aria-hidden="true"><path stroke="#ff5b38" d="M0 5q17-7 34 0t34 0 34 0 34 0 34 0 34 0 34 0 34 0 34 0 34 0"/><path stroke="#ffc93c" d="M0 11q17-7 34 0t34 0 34 0 34 0 34 0 34 0 34 0 34 0 34 0 34 0"/><path stroke="#25c2b5" d="M0 17q17-7 34 0t34 0 34 0 34 0 34 0 34 0 34 0 34 0 34 0 34 0"/></svg>
     </div>
+    <nav class="shortcuts" aria-label="More Ways to Race"><a href="/quick/">Quick Race</a><a href="/club/">Race Club</a></nav>
     <p class="lead">Race whoever is online along the real Tel Aviv seafront. Computer rivals fill the empty karts.</p>
     <div class="ways">
-      <div class="way play"><h2>Play Online</h2><a class="go" href="/play/">Play Now</a><a class="go friends" href="/play/?room=new">Race Friends</a><ul class="needs"><li>Free</li><li>Chrome or Edge</li><li>400 MB</li></ul></div>
+      <div class="way play"><h2>Play Online</h2><a class="go" href="/play/">Play Now</a><a class="go friends" href="/play/?room=new">Race Friends</a><ul class="needs"><li>Free</li><li>WebGPU browser</li><li>400 MB</li></ul></div>
       <div class="way mac"><h2>Download</h2><a class="go plain" href="/download">Download for Mac</a><p class="best">The sharpest picture. Works offline.</p><ul class="needs"><li>3 GB</li><li>M2 or newer</li><li>macOS 15 or later</li></ul></div>
     </div>
   </div>
@@ -53,17 +55,30 @@
     <div><h2 id="friends">Race Your Friends</h2><p>Make a room, send the link, and up to eight of you race at once. Computer rivals fill the empty karts.</p><a class="go friends" href="/play/?room=new">Race Friends</a></div>
     <img src="/lobby.webp" width="1600" height="900" loading="lazy" alt="A room with its five-digit number, the players in it and the course they will race">
   </section>
+  <section class="club-promo" aria-labelledby="club-title">
+    <div><h2 id="club-title">Race Club</h2><p>Challenge a friend to beat your time, race for your city or start a private office tournament.</p></div>
+    <a class="go" href="/club/">See Standings</a>
+  </section>
   <section aria-labelledby="courses">
-    <h2 id="courses">Four Courses</h2>
+    <h2 id="courses">Ten Courses</h2>
     <div class="courses">
       <figure><img src="/boardwalk.webp" width="1200" height="800" loading="lazy" alt="Karts on the paved promenade beside the beach"><figcaption>Boardwalk</figcaption></figure>
       <figure><img src="/street.webp" width="1200" height="800" loading="lazy" alt="Karts on the road between the hotels and the sea"><figcaption>Street</figcaption></figure>
       <figure><img src="/mixed.webp" width="1200" height="800" loading="lazy" alt="Karts on the patterned promenade beside the sea at Charles Clore Park"><figcaption>Sea to Street</figcaption></figure>
       <figure><img src="/uman.webp" width="1200" height="800" loading="lazy" alt="Karts racing past lit market stalls at dusk in Uman"><figcaption>Uman</figcaption></figure>
     </div>
+    <ol class="tour" start="5">
+      <li><a href="/club/?course=4">Jerusalem</a></li>
+      <li><a href="/club/?course=5">Haifa</a></li>
+      <li><a href="/club/?course=6">Rothschild</a></li>
+      <li><a href="/club/?course=7">Eilat</a></li>
+      <li><a href="/club/?course=8">Dead Sea</a></li>
+      <li><a href="/club/?course=9">Tel Aviv to Jerusalem</a></li>
+    </ol>
   </section>
   <section aria-labelledby="racers">
-    <h2 id="racers">Nine Racers</h2>
+    <h2 id="racers">Nine Racers, Sixteen Rides</h2>
+    <p class="intro">Take a kart or a Lime scooter, or try the new e-bike, delivery scooter, tuk-tuk, electric wheelchair, Sherut minibus or golf cart.</p>
     <ul class="racers">
       <li class="savta"><img src="/racers/savta.webp" width="512" height="512" loading="lazy" alt=""><h3>Savta Shosh</h3><p>“Did you eat? Eat my dust.”</p></li>
       <li class="shuki"><img src="/racers/shuki.webp" width="512" height="512" loading="lazy" alt=""><h3>Shuki the Lifeguard</h3><p>“You in the kart! Move left! LEFT!”</p></li>
@@ -76,9 +91,21 @@
       <li class="simcha"><img src="/racers/simcha.webp" width="512" height="512" loading="lazy" alt=""><div><h3>Simcha Na Nach</h3><p>“It is a great mitzvah to pass you.”</p></div></li>
     </ul>
   </section>
+  <section aria-labelledby="politicians">
+    <h2 id="politicians">Six Politicians</h2>
+    <p class="intro">Satire drivers, each with his own car.</p>
+    <ul class="racers six">
+      <li class="eisenkot"><img src="/racers/eisenkot.webp" width="512" height="512" loading="lazy" alt=""><h3>Eisenkot</h3><p>Four partners. One steering wheel.</p></li>
+      <li class="netanyahu"><img src="/racers/netanyahu.webp" width="512" height="512" loading="lazy" alt=""><h3>Netanyahu</h3><p>Second place. Victory speech ready.</p></li>
+      <li class="bennett"><img src="/racers/bennett.webp" width="512" height="512" loading="lazy" alt=""><h3>Bennett</h3><p>Six parts are leaving for Eisenkot.</p></li>
+      <li class="liberman"><img src="/racers/liberman.webp" width="512" height="512" loading="lazy" alt=""><h3>Liberman</h3><p>This lane is taken.</p></li>
+      <li class="golan"><img src="/racers/golan.webp" width="512" height="512" loading="lazy" alt=""><h3>Golan</h3><p>The minister issues his own tickets.</p></li>
+      <li class="bengvir"><img src="/racers/bengvir.webp" width="512" height="512" loading="lazy" alt=""><h3>Ben Gvir</h3><p>Siren on. GPS recalculating.</p></li>
+    </ul>
+  </section>
   <section aria-labelledby="items">
     <h2 id="items">Balagan Mode</h2>
-    <p class="intro">Race with items, or pick Simulation for karts only.</p>
+    <p class="intro">Use Hookah to puff smoke at a chaser or Arak to blur a rival’s view. A Smokescreen blocks hits for two seconds. Shoko clears your view and gives you a boost. Pick Simulation to race without items.</p>
     <ul class="items">
       <li><img src="/items/cooler.webp" width="256" height="256" loading="lazy" alt=""><h3>Cooler</h3><p>Drive through it for an item</p></li>
       <li><img src="/items/schug.webp" width="256" height="256" loading="lazy" alt=""><h3>Schug</h3><p>Burns the eyes of everyone ahead</p></li>
@@ -93,6 +120,7 @@
       <li><img src="/items/scooter.webp" width="256" height="256" loading="lazy" alt=""><h3>Scooter</h3><p>Drives itself past everyone</p></li>
       <li><img src="/items/kafkaf.webp" width="256" height="256" loading="lazy" alt=""><h3>Savta’s Slipper</h3><p>Finds the leader</p></li>
     </ul>
+    <p class="extras">Look out for Bamba, bourekas and amba, a parking inspector, a burst pipe, pigeons and a taxi.</p>
   </section>
   <section class="side turned" aria-labelledby="nanach">
     <div><h2 id="nanach">Na Nach Nachma Nachman Me’uman</h2><p>The van is parked on the course with the music up. Drive through all five words and your kart joins the dancing.</p></div>
@@ -100,6 +128,7 @@
   </section>
   <section aria-labelledby="controls">
     <h2 id="controls">Controls</h2>
+    <p>On touchscreens, hold Gas and steer with the arrows. Slide up on Gas to drift, then slide back for a boost.</p>
     <table>
       <thead><tr><th scope="col">Action</th><th scope="col">Keyboard</th><th scope="col">Gamepad</th></tr></thead>
       <tbody>
@@ -115,15 +144,17 @@
   </section>
   <div class="again">
     <div class="ways">
-      <div class="way play"><h2>Play Online</h2><a class="go" href="/play/">Play Now</a><a class="go friends" href="/play/?room=new">Race Friends</a><ul class="needs"><li>Free</li><li>Chrome or Edge</li><li>400 MB</li></ul></div>
+      <div class="way play"><h2>Play Online</h2><a class="go" href="/play/">Play Now</a><a class="go friends" href="/play/?room=new">Race Friends</a><ul class="needs"><li>Free</li><li>WebGPU browser</li><li>400 MB</li></ul></div>
       <div class="way mac"><h2>Download</h2><a class="go plain" href="/download">Download for Mac</a><p class="best">The sharpest picture. Works offline.</p><ul class="needs"><li>3 GB</li><li>M2 or newer</li><li>macOS 15 or later</li></ul></div>
     </div>
   </div>
 </main>
 <footer>
   <a class="credit" href="https://ziplyne.agency/">Built by <img src="/ziplyne.webp" width="480" height="109" loading="lazy" alt="ZipLyne"></a>
+  <a class="maker" href="/club/#partners">Track Sponsors &amp; Custom Maps</a>
+  <a class="maker" href="https://x.com/iowitz">Sponsor a Track · @iowitz on X</a>
   <a class="maker" href="https://x.com/iowitz">Made by Isaac Horowitz, @iowitz on X</a>
-  <p>The game counts players with a random number: when it is open, and races started and finished. No name, account or location. A name typed for a race with friends is shown to the people in that race and deleted when it closes.</p>
+  <p>The game counts players with a random number: when it is open, and races started and finished. Race Club shows your racer name, times and challenges publicly. Tournament standings are private to members. A name typed for a race with friends is shown to the people in that race and deleted when it closes.</p>
   <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, ODbL, and Tel Aviv-Yafo Municipality. Skies from Poly Haven. Type is Rubik. Made with Unreal Engine.</p>
 </footer>
 </body>

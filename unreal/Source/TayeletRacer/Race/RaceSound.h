@@ -20,6 +20,8 @@ public:
     void Music(FName What);
     float MusicLevel = .75f, SoundLevel = 1.f;
 private:
+    void CityScore();
+    int32 LastBeat=-1;
     USoundWave* Wave(FName N);
     UAudioComponent* Loop(FName N, bool bFlat);
     struct FVoice { TObjectPtr<UAudioComponent> Part[4]; float Rpm = 3000, Load = 0; };
@@ -29,7 +31,9 @@ private:
     UPROPERTY() TObjectPtr<USoundAttenuation> Near;
     UPROPERTY() TObjectPtr<UAudioComponent> Skid;
     UPROPERTY() TObjectPtr<UAudioComponent> Wind;
-    UPROPERTY() TObjectPtr<UAudioComponent> Sea;
+    UPROPERTY() TObjectPtr<UAudioComponent> Ambience;
+    UPROPERTY() TObjectPtr<UAudioComponent> Road;
+    float Presence = 1.f, RadioGain = .4f, Slide = 0.f;
     UPROPERTY() TObjectPtr<UAudioComponent> Crowd;
     UPROPERTY() TObjectPtr<UAudioComponent> Rumble;
     UPROPERTY() TObjectPtr<UAudioComponent> Song;

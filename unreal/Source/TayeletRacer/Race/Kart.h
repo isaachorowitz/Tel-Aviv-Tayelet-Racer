@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "KartSim.h"
+#include "Cabinet.h"
 #include "Kart.generated.h"
 
 class UPoseableMeshComponent; class UStaticMeshComponent; class UStaticMesh; class USkeletalMesh; class UMaterialInstanceDynamic;
@@ -24,6 +25,8 @@ class TAYELETRACER_API AKart : public AActor
 public:
     AKart();
     void Dress(int32 RacerIndex, int32 Number);
+    /** Independent visual choices, 0 stock and 1..3 collectible. Dress resets them. */
+    void SetStyle(int32 Paint, int32 Outfit, int32 Plate);
     void Show(float Alpha, float Dt);
     FVector Eye() const;
     /** Seen from the driver's own eyes, the head is out of the picture. */
@@ -52,6 +55,13 @@ public:
     TArray<float> Splits;
     bool bDone = false;
 
+    // Cosmetic attachments. No extra collision, input or replicated state.
+    UPROPERTY() TArray<TObjectPtr<USceneComponent>> Accessories;
+    float RouteLength=0;
+    bool bSanctuary=false;
+    bool IsLime() const { return Racer == 9; }
+    float Smoke = 0, Arak = 0;
+
     // Balagan mode.
     int32 Item = -1; int32 Landed = 0, Taken = 0; float ItemRoll = 0, Shield = 0, Splat = 0, Drift = 0, Laugh = 0; int32 DriftSide = 0; float Schug = 0, Slowed = 0, Ride = 0; int32 Beans = 0; float Bare = 0, BareNow = 0, BareMost = 0;   // seconds of burning eyes, of a parking ticket, of the scooter driving by itself; chickpeas picked up
     float Haul = 0;   // extra top speed for a computer rival far behind the nearest person
@@ -73,6 +83,9 @@ public:
     UPROPERTY() TObjectPtr<UPoseableMeshComponent> Driver;
     UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Paints;
 private:
+    void RefreshStyle();
+    int32 PaintChoice = 0, OutfitChoice = 0, PlateChoice = 0;
+    float WheelRoll[4] = {};
     void Seat();
     void Steer(float Angle);
     FTransform Ref(FName Bone) const;

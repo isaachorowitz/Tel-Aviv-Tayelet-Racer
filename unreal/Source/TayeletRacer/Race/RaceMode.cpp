@@ -1,11 +1,14 @@
 #include "RaceMode.h"
+#include "Touch.h"
 #include "Page.h"
 #include "Uman.h"
+#include "CityWorld.h"
 #include "RenderTimer.h"
 #include "RenderCore.h"
 #include "AudioMixerBlueprintLibrary.h"
 #include "RaceEnvironment.h"
 #include "Balagan.h"
+#include "Cabinet.h"
 #include "Counter.h"
 #include "Effects.h"
 #include "NaNach.h"
@@ -55,7 +58,7 @@ ARaceMode::ARaceMode()
 }
 void ARaceMode::StartPlay()
 {
-    Super::StartPlay(); StayAwake(true); GAreScreenMessagesEnabled = false;
+    Super::StartPlay(); Passport.Load(); StayAwake(true); GAreScreenMessagesEnabled = false;
     if (!LoadCourses(Courses, Surface)) UE_LOG(LogTemp, Error, TEXT("RACE courses or surface data missing"));
     auto* W = GetWorld();
     World3D = W->SpawnActor<ARaceEnvironment>(); Effects = W->SpawnActor<ARaceEffects>(); Balagan = W->SpawnActor<ABalagan>(); Audio = W->SpawnActor<ARaceSound>(); NaNach = W->SpawnActor<ANaNach>(); Traffic = W->SpawnActor<ARaceTraffic>(); Traffic->Load();
@@ -70,6 +73,7 @@ void ARaceMode::StartPlay()
     bAuto = FParse::Value(Line, TEXT("RaceAuto="), Name); bViews = FParse::Value(Line, TEXT("RaceViews="), Name);
     FParse::Value(Line, TEXT("RaceShotGap="), ShotGap); FParse::Value(Line, TEXT("RaceLoops="), Loops);
     FRaceSetup S; S.bSunset = FParse::Param(Line, TEXT("RaceSunset")); FParse::Value(Line, TEXT("RaceField="), S.Field); FParse::Value(Line, TEXT("RaceRacer="), S.Racer); S.bBalagan = !FParse::Param(Line, TEXT("RacePure")); FParse::Value(Line, TEXT("RaceLevel="), S.Level);
+    if (S.Racer<0 || S.Racer>=Racers().Num()) S.Racer=0;
     bTour = FParse::Param(Line, TEXT("RaceTour")); if (bTour && !FParse::Param(Line, TEXT("RacePictures"))) Album = Folder;
     if (bViews) if (auto* D = IConsoleManager::Get().FindConsoleVariable(TEXT("r.DynamicRes.OperationMode"))) D->Set(0, ECVF_SetByCommandline);
     // Keeps the whole mix of a silent run (use with -NonRealtimeAudio) as a sound file next to the pictures.
@@ -83,9 +87,15 @@ void ARaceMode::StartPlay()
     if (bAuto || bViews || bDrive)
     {
         for (int32 I = 0; I < Courses.Num(); ++I) if (Courses[I].Id == Name) S.Course = I;
+#if WITH_EDITOR
+        if (bAuto && FParse::Param(Line,TEXT("RaceTestCup"))) {
+            Passport={}; Setup=S; bTestCup=true;
+            BeginCup(); return;
+        }
+#endif
         if (FString Room; bTour || FParse::Value(Line, TEXT("RaceRoom="), Room)) { Setup = S; ToMenu(); } else Begin(S);
     }
-    else ToMenu();
+    else { ToMenu(); InitClub(); }
 }
 void ARaceMode::EndPlay(const EEndPlayReason::Type Why)
 {
@@ -109,6 +119,12 @@ void ARaceMode::Quality(int32 To)
     if (auto* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ViewDistanceScale"))) V->Set(Look == 0 ? .6f : Look == 1 ? .48f : .36f, ECVF_SetByCode);
 #else
     if (auto* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.DynamicRes.MinScreenPercentage"))) V->Set(Look ? 42.f : 48.f, ECVF_SetByCode);
+    // Keep distant streets from consuming the low tier's draw budget.
+    if (auto* V = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ViewDistanceScale")))
+    {
+        static const float Full = V->GetFloat();
+        V->Set(Full * (Look == 2 ? .60f : Look == 1 ? .82f : 1.f), ECVF_SetByCode);
+    }
 #endif
     Across = 0; Heavy = 0; Note(FString::Printf(TEXT("RACE_TIER %d"), Tier));
 }
@@ -137,11 +153,12 @@ void ARaceMode::Pace()
 void ARaceMode::ToMenu() { if (Net->Online()) Net->Leave(); Preview(Setup); }
 void ARaceMode::Preview(const FRaceSetup& S)
 {
+    ClearProps(); Tourney.Round=-1;
     Soon.Reset();
     for (auto& K : Karts) if (K) K->Destroy();
     Karts.Reset(); Order.Reset(); Rubber.Reset(); Setup = S; bStaged = false; if (Phase != EPhase::Menu) PhaseTime = 0; Phase = EPhase::Menu; bPaused = false; View = EView::Chase; bCut = true; Watching = -1; World3D->Set(S.bSunset); Slow = 0; UGameplayStatics::SetGlobalTimeDilation(this, 1);
     ShowCourse(); Balagan->Set(this, false); NaNach->Set(this, false); Effects->Clear();
-    auto* K = GetWorld()->SpawnActor<AKart>(); Karts.Add(K); K->Dress(S.Racer, 1); K->bPlayer = true; PlayerAt = 0; Order.Add(0);
+    auto* K = GetWorld()->SpawnActor<AKart>(); Karts.Add(K); K->Dress(S.Racer, 1); K->SetStyle(Passport.Paint,Passport.Outfit,Passport.Plate); K->bPlayer = true; PlayerAt = 0; Order.Add(0);
     const FSpot X = Course().At(Menu > 0 ? Menu : 1700.f); K->Sim.Place(Ground(X.P), FMath::Atan2(X.Dir.Y, X.Dir.X)); K->Along = 1700; K->Show(1, .016f);
     Audio->Set(this); Audio->Music(TEXT("Music_Menu"));
 }
@@ -158,6 +175,7 @@ void ARaceMode::Stage()
 void ARaceMode::ShowCourse()
 {
     Uman::Show(*World3D, Course().Id == TEXT("uman"));
+    CityWorld::Show(*World3D,Course());
     const FName Mine(*(TEXT("Only_") + Course().Id)); Traffic->Show(Course().Id == TEXT("boardwalk"));
     for (TActorIterator<AActor> A(GetWorld()); A; ++A) for (const FName& T : A->Tags) if (T.ToString().StartsWith(TEXT("Only_"))) { A->SetActorHiddenInGame(T != Mine); break; }
 }
@@ -174,7 +192,8 @@ float ARaceMode::Skill(int32 Racer) const { return Racers()[Racer].Skill * (Setu
 void ARaceMode::Seat(int32 I, const FGridSlot& X)
 {
     if (!Karts.IsValidIndex(I) || I == PlayerAt) return; AKart& K = *Karts[I]; K.Who = X.Seat; K.Handle = X.Name;
-    if (K.Racer != X.Racer) { K.Dress(X.Racer, I + 1); K.Skill = Skill(X.Racer); K.Show(1, .016f); }
+    if (K.Racer != X.Racer) { K.Dress(X.Racer, I + 1); K.Skill = K.Keen = Skill(X.Racer); K.Show(1, .016f); }
+    K.SetStyle(X.Style%4,(X.Style/4)%4,X.Style/16);
     if (Hud && Phase <= EPhase::Race) Hud->Joined(K);
 }
 void ARaceMode::Begin(const FRaceSetup& S)
@@ -183,7 +202,8 @@ void ARaceMode::Begin(const FRaceSetup& S)
     if (!World3D->Ready()) { if (Net->Online()) World3D->Finish(); else { Soon = S; return; } }
     Soon.Reset();
     for (auto& K : Karts) if (K) K->Destroy();
-    Karts.Reset(); Setup = S; Setup.Field = FMath::Clamp(S.Field, 1, Racers().Num()); World3D->Set(S.bSunset);
+    ClearProps(); Tourney.Reset(); ClubStatus.Reset(); ClubRun.Reset(); ClubShare.Reset(); bClubStarted=false;
+    Karts.Reset(); Setup = S; Setup.Field = FMath::Clamp(S.Field, 1, MaxSeats); World3D->Set(S.bSunset);
     const FCourse& C = Course(); PlayerAt = Setup.Field - 1;
     if (Setup.Field > 4) PlayerAt = Setup.Field - 3;       // start in the pack, with someone to pass and someone to hold off
     // With other people the room has drawn up the grid.
@@ -192,23 +212,33 @@ void ARaceMode::Begin(const FRaceSetup& S)
     Passed.Init(-1.f, int32(C.Length / 4.f) + 2); Crossed.Init(-1.f, Setup.Field);
     // -RaceFrom=<metres> puts the grid further along, for short tests.
     // One racer more than there are places, so somebody else stays home each time.
-    TArray<int32> Others; for (int32 R = 0; R < Racers().Num(); ++R) if (R != S.Racer) Others.Add(R);
-    if (!bAuto && Others.Num() > 1) Others.Swap(Others.Num() - 1, FMath::RandRange(0, Others.Num() - 1));
+    TArray<int32> Others; for (int32 R = 0; R < Racers().Num(); ++R)
+        if (FCString::Strcmp(Racers()[R].Id,Racers()[S.Racer].Id)!=0) Others.Add(R);
+    if (!bAuto && Tourney.Round<0) for (int32 J=Others.Num()-1; J>0; --J) Others.Swap(J,FMath::RandRange(0,J));
+#if WITH_EDITOR
+    // For a film: -RaceCabinet puts the politicians in the race together.
+    if (bAuto && FParse::Param(FCommandLine::Get(), TEXT("RaceCabinet"))) Others.StableSort([](int32 A, int32 B) { return Cabinet::Has(A) && !Cabinet::Has(B); });
+#endif
     int32 Next = 0; float From = 0; FParse::Value(FCommandLine::Get(), TEXT("RaceFrom="), From);
+#if WITH_EDITOR
+    if (ReelFrom>0) From=ReelFrom;
+#endif
     for (int32 I = 0; I < Setup.Field; ++I)
     {
         auto* K = GetWorld()->SpawnActor<AKart>(); Karts.Add(K);
         if (Grid) { const FGridSlot& X = (*Grid)[I]; K->Dress(X.Racer, I + 1); K->Who = X.Seat; K->Handle = X.Name; K->bPlayer = I == PlayerAt; }
         else if (I == PlayerAt) { K->Dress(S.Racer, 1); K->bPlayer = true; }
         else K->Dress(Others[Next++], I + 2);
+        if (Grid) { const int32 Style = (*Grid)[I].Style; K->SetStyle(Style%4,(Style/4)%4,Style/16); }
+        else if (K->bPlayer) K->SetStyle(Passport.Paint,Passport.Outfit,Passport.Plate);
         const float At = 8.f + From + (Setup.Field - 1 - I) * 3.1f, Side = I & 1 ? 1.35f : -1.35f;
         const FSpot X = C.At(At); FVector P = X.P + X.Right * Side; P = Ground(P);
-        K->Sim.Place(P, FMath::Atan2(X.Dir.Y, X.Dir.X)); K->Along = K->Best = At; K->Side = Side; K->Phase = I * 1.7f;
+        K->Sim.Place(P, FMath::Atan2(X.Dir.Y, X.Dir.X)); K->RouteLength=C.Length; K->Along = K->Best = At; K->Side = Side; K->Phase = I * 1.7f;
         K->Skill = Skill(K->Racer);
         K->Sim.T.Assist = K->bPlayer ? .55f : .75f; K->Show(1, .016f);
     }
-    bStaged = false; Phase = EPhase::Grid; PhaseTime = RaceClock = Pile = 0; Hands = {}; bPaused = false; bCut = true; Watching = -1; View = EView::Chase; Fall = 0; FrameMs.Reset(); GpuMs.Reset(); Scale = 0;
-    Standings(); ShowCourse(); Effects->Clear(); if (!Grid && !bAuto && !FParse::Value(FCommandLine::Get(), TEXT("RaceSeed="), Balagan->Seed)) Balagan->Seed = FMath::RandRange(1, 1 << 20); Balagan->Set(this, Setup.bBalagan); NaNach->Set(this, true); Rubber.Reset(); Slow = 0; Counted = 9; UGameplayStatics::SetGlobalTimeDilation(this, 1);
+    bRecordEligible = (!bAuto || bTestCup) && !bViews && !Net->Online() && From==0; bStaged = false; Phase = EPhase::Grid; PhaseTime = RaceClock = Pile = 0; Hands = {}; bPaused = false; bCut = true; Watching = -1; View = EView::Chase; Fall = 0; FrameMs.Reset(); GpuMs.Reset(); Scale = 0;
+    Standings(); ShowCourse(); Effects->Clear(); DrawProps(); if (!Grid && !bAuto && !FParse::Value(FCommandLine::Get(), TEXT("RaceSeed="), Balagan->Seed)) Balagan->Seed = FMath::RandRange(1, 1 << 20); Balagan->Set(this, Setup.bBalagan); NaNach->Set(this, true); Rubber.Reset(); Slow = 0; Counted = 9; UGameplayStatics::SetGlobalTimeDilation(this, 1);
     Audio->Set(this); Audio->Music(Setup.bBalagan ? TEXT("Music_Balagan") : TEXT("Music_Pure"));
     UE_LOG(LogTemp, Display, TEXT("RACE_BEGIN %s field=%d length=%.0f"), *C.Id, Setup.Field, C.Length);
 }
@@ -231,6 +261,7 @@ void ARaceMode::Recover(AKart& K, const TCHAR* Why)
     float Side = 0, Far = -1;
     for (float T : {0.f, -1.8f, 1.8f}) { float Near = 99; for (const auto& O : Karts) if (O != &K) Near = FMath::Min(Near, float(FVector::Dist(O->Sim.Pose.P, X.P + X.Right * T))); if (Near > Far + .5f) { Far = Near; Side = T; } }
     K.Sim.Place(Ground(X.P + X.Right * Side), FMath::Atan2(X.Dir.Y, X.Dir.X)); K.Sim.V = X.Dir * 5.;
+    Tourney.Drivers[Karts.IndexOfByKey(&K)].bLane=false;
     K.Stuck = K.Wrong = K.Off = K.Idle = 0; K.Gained = K.Along; K.Ghost = 2.2f; ++K.Resets;
     if (K.bPlayer) bCut = true;
 }
@@ -244,13 +275,15 @@ void ARaceMode::Physics(float Dt)
         {
             const FVector M = S.Pose.P + S.Pose.Q.RotateVector(S.Mount(I) + FVector(0, 0, .10)), Up = S.Pose.Q.GetUpVector();
             FHitResult H;
-            if (W->LineTraceSingleByObjectType(H, (M + Up * .32) * 100., (M - Up * .85) * 100., Obj, Q) && !H.bStartPenetrating)
+            if (Setup.Course < 4 && W->LineTraceSingleByObjectType(H, (M + Up * .32) * 100., (M - Up * .85) * 100., Obj, Q) && !H.bStartPenetrating)
             { Hit[I].bHit = true; Hit[I].Point = H.ImpactPoint / 100.; Hit[I].Normal = H.ImpactNormal; if (Hit[I].Normal.Z < 0) Hit[I].Normal *= -1; if (Hit[I].Normal.Z < .5) { Hit[I].Normal = FVector::UpVector; } }
             else
             {
                 const FSpot X = C.At(K.Along); const FVector Up2 = FVector::CrossProduct(X.Dir, X.Right).GetSafeNormal() * (FVector::CrossProduct(X.Dir, X.Right).Z < 0 ? -1. : 1.);
-                const FVector G = M - Up2 * FVector::DotProduct(M - X.P, Up2); const double Down = FVector::DotProduct(M - G, Up);
-                if (Down < .85 && Down > -.6) { Hit[I].bHit = true; Hit[I].Point = G; Hit[I].Normal = Up2; ++Soft; }
+                FVector Road=X.P;
+                if (Tourney.Drivers[At].bLane) Road.Z+=Bypass.Height(K.Along+float(FVector::DotProduct(M-X.P,X.Dir)));
+                const FVector G = M - Up2 * FVector::DotProduct(M - Road, Up2); const double Down = FVector::DotProduct(M - G, Up);
+                if (Down < .85 && Down > -.6) { Hit[I].bHit = true; Hit[I].Point = G; Hit[I].Normal = Up2; if (Setup.Course < 4) ++Soft; }
             }
             Hit[I].Surface = C.Street(K.Along) ? ESurface::Asphalt : ESurface::Paving;
             if (S.SpinOut > 0) Hit[I].Surface = ESurface::Slick;
@@ -292,9 +325,11 @@ void ARaceMode::Contacts(float Dt)
             const FVector P = K.Sim.Pose.P + K.Sim.Pose.Q.GetForwardVector() * U, Q = O.Sim.Pose.P + O.Sim.Pose.Q.GetForwardVector() * V; FVector D = P - Q; D.Z *= .3; const double L = D.Size();
             if (L > 1.22 || L < 1e-3) continue;
             FVector N = D / L; N.Z = 0; N = N.GetSafeNormal(); const double Deep = 1.22 - L;
-            K.Sim.Pose.P += N * Deep * .5; O.Sim.Pose.P -= N * Deep * .5;
+            // Preserve a millimetre of separation tolerance so rubbing karts do not chatter.
+            const FVector Push = N * FMath::Max(0., Deep - .001) * .48;
+            K.Sim.Pose.P += Push; O.Sim.Pose.P -= Push;
             const FVector Rel = K.Sim.V - O.Sim.V; const double Into = FVector::DotProduct(Rel, N); if (Into >= 0) continue;
-            const FVector J = -N * Into * 1.25 * K.Sim.T.Mass * .5; const FVector At = (P + Q) * .5;
+            const FVector J = -N * Into * 1.10 * K.Sim.T.Mass * .5; const FVector At = (P + Q) * .5;
             K.Sim.Impulse(J, At, .22f); O.Sim.Impulse(-J, At, .22f);
             if (-Into > 1.) { K.Bump = FMath::Max(K.Bump, float(-Into)); O.Bump = FMath::Max(O.Bump, float(-Into)); K.Knock(RaceClock); O.Knock(RaceClock); }
         }
@@ -319,6 +354,16 @@ void ARaceMode::Think(AKart& K, float Dt)
         const float Pass = (R > L ? O->Side + 1.75f : O->Side - 1.75f);
         Want = FMath::Clamp(Pass, -Room, Room) - There.Line;
         if (FMath::Abs(O->Side - K.Side) < 1.25f) Cap = FMath::Min(Cap, O->Sim.Forward() + (Gap - 2.35f) * 1.35f);
+    }
+    // A solo-lane rival looks for clean air earlier, without overruling
+    // collision avoidance or applying any steering to a human player.
+    if (K.Racer==Cabinet::Solo && Want==0 && Here.Half>3 && Low<High) {
+        for (const auto& Other:Karts) if (Other!=&K && FMath::Abs(Other->Along-K.Along)<12 &&
+            FMath::Abs(Other->Side-Here.Line)<1.6f) {
+            const float Outside=FMath::Min(Here.Half-1.25f,2.4f);
+            Want=(Other->Side>0 ? -Outside : Outside)-Here.Line;
+            break;
+        }
     }
     // Empty hands: go for a cooler, which also keeps those who want one from all ending up in the same lane.
     float Side; const bool Fetch = Setup.bBalagan && Balagan->CoolerAhead(K, Side); if (Fetch) Want = Side - C.At(FMath::Min(K.Along + 3.6f + V * .40f, C.Length - .1f)).Line;
@@ -363,7 +408,7 @@ void ARaceMode::Simulate(float Dt)
     if (Phase >= EPhase::Race) Balagan->Step(Dt);
     for (auto& KP : Karts)
     {
-        AKart& K = *KP; K.Ghost = FMath::Max(0.f, K.Ghost - Dt); K.Show(Pile / Tick, Dt); if (!bViews) { Marks(K, Dt); Swing(K, Dt); }
+        AKart& K = *KP; K.Ghost = FMath::Max(0.f, K.Ghost - Dt); K.bSanctuary=Quiet(Course(),K.Along); K.Show(Pile / Tick, Dt); if (!bViews) { Marks(K, Dt); Swing(K, Dt); }
         if (K.bPlayer && K.bDone && Phase == EPhase::Race) Home(K);   // the host drove it over the line
         if (Phase < EPhase::Race || K.bDone) { K.Bump = 0; continue; }
         const FCourse& C = Course(); const FSpot X = C.At(K.Along); const float Speed = float(K.Sim.V.Size());
@@ -402,6 +447,11 @@ void ARaceMode::Home(AKart& K)
 {
     bPaused = false;
     Phase = EPhase::Done; Counter::Event(TEXT("finish")); PhaseTime = 0; Standings(); K.Mood(K.Rank <= 3 ? 1 : 0); Audio->Flat(TEXT("Finish"), .9f); Audio->Music(TEXT("Music_Finish")); if (K.Rank <= 3) Voice(K, TEXT("Win"));
+    if (bRecordEligible && K.Finish > 0)
+    {
+        FestivalFinish(K); ClubFinish(K);
+        if (!bTestCup) Passport.Save();
+    }
     const FSpot X = Course().At(K.Along); for (float D : {-3.f, 3.f}) Effects->Bits(EBit::Confetti, X.P + X.Right * D + FVector(0, 0, 3.4), X.Dir * 6, 120, 6.5f);
 }
 void ARaceMode::Marks(AKart& K, float Dt)
@@ -456,7 +506,12 @@ void ARaceMode::Standings()
 {
     if (bStaged) return;   // the picture behind the results moves the karts about
     Order.Reset(); for (int32 I = 0; I < Karts.Num(); ++I) Order.Add(I);
-    Order.Sort([&](int32 A, int32 B) { const AKart &K = *Karts[A], &O = *Karts[B]; if (K.bDone != O.bDone) return K.bDone; return K.bDone ? K.Finish < O.Finish : K.Along > O.Along; });
+    Order.Sort([&](int32 A, int32 B) {
+        const AKart &K = *Karts[A], &O = *Karts[B];
+        if (K.bDone != O.bDone) return K.bDone;
+        if (K.bDone) return K.Finish == O.Finish ? A < B : K.Finish < O.Finish;
+        return Net->State() == EOnline::Results ? A < B : K.Along > O.Along;
+    });
     for (int32 I = 0; I < Order.Num(); ++I) Karts[Order[I]]->Rank = I + 1;
 }
 void ARaceMode::Play(const FString& File)
@@ -493,13 +548,36 @@ void ARaceMode::ReadPad(float Dt)
     FFingers F; F.Keys = (Down({EKeys::D, EKeys::Right, EKeys::Gamepad_DPad_Right}) ? 1.f : 0.f) - (Down({EKeys::A, EKeys::Q, EKeys::Left, EKeys::Gamepad_DPad_Left}) ? 1.f : 0.f); F.Stick = PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX);
     F.Gas = FMath::Max(Down({EKeys::W, EKeys::Z, EKeys::Up}) ? 1.f : 0.f, PC->GetInputAnalogKeyState(EKeys::Gamepad_RightTriggerAxis));
     F.Stop = FMath::Max(Down({EKeys::S, EKeys::Down}) ? 1.f : 0.f, PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis));
-    F.bSlide = Down({EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Right}); K->Input = Hands.Read(F, K->Sim, Dt);
+    F.bSlide = Down({EKeys::SpaceBar, EKeys::Gamepad_FaceButton_Right});
+    if (TouchMask & (Touch::Left | Touch::Right)) F.Keys = float(!!(TouchMask & Touch::Right)) - float(!!(TouchMask & Touch::Left));
+    if (TouchMask & Touch::Gas) F.Gas = 1;
+    if (TouchMask & Touch::Brake) F.Stop = 1;
+    if (TouchMask & Touch::Slide) F.bSlide = true;
+    if (Phase==EPhase::Count && F.Gas>.4f && !Tourney.bHeld) Tourney.ReadyAt=PhaseTime;
+    Tourney.bHeld=F.Gas>.4f;
+    K->Input = Hands.Read(F, K->Sim, Dt);
     { const FSpot Now = Course().At(K->Along); const FVector& Go = K->Sim.V; K->Input.Road = Go.Size2D() > 2 ? float(FMath::Atan2(Go.X * Now.Dir.Y - Go.Y * Now.Dir.X, Go.X * Now.Dir.X + Go.Y * Now.Dir.Y)) : 0.f; }
     if (Hit({EKeys::C, EKeys::Gamepad_RightThumbstick})) { View = View == EView::Chase ? EView::Far : View == EView::Far ? EView::Seat : EView::Chase; bCut = true; }
-    if (Hit({EKeys::R, EKeys::Gamepad_FaceButton_Top}) && Phase == EPhase::Race) Recover(*K, TEXT("player asked"));
-    if (Hit({EKeys::E, EKeys::LeftShift, EKeys::RightShift, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_FaceButton_Left}) && Phase == EPhase::Race) Balagan->Use(*K);
+    if (((TouchMask & Touch::Recover) || Hit({EKeys::R, EKeys::Gamepad_FaceButton_Top})) && Phase == EPhase::Race) Recover(*K, TEXT("player asked"));
+    if (((TouchMask & Touch::Item) || Hit({EKeys::E, EKeys::LeftShift, EKeys::RightShift, EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_FaceButton_Left})) && Phase == EPhase::Race) Balagan->Use(*K);
     if (Hit({EKeys::N, EKeys::Gamepad_DPad_Up})) NaNach->Radio();
     if (Hit({EKeys::H, EKeys::Gamepad_LeftThumbstick})) { Sound(TEXT("Horn"), K->Sim.Pose.P, .8f); FItemEvent E; E.Kind = FItemEvent::Horn; E.Kart = uint8(PlayerAt); Tell(E); }
+}
+void ARaceMode::Showroom(const AKart& K)
+{
+    // The open cars are bigger than the karts, and the whole car has to fit beside the text. The menu leaves the page free
+    // from 780 to 1266, the results from 880 to the right edge. Page is how much of the picture's width the 1920 page takes.
+    int32 W = 1920, H = 1080; if (auto* PC = GetWorld()->GetFirstPlayerController()) PC->GetViewportSize(W, H);
+    const double Page = W > 0 ? FMath::Min(1., H * 1920. / (1080. * W)) : 1.;
+    const double Middle = bStaged ? 1360 : K.Racer == Cabinet::Solo ? 988 : 1018, Metre = bStaged ? 312 : 202, Away = bStaged ? 5.0 : 6.6;   // page units
+    const double Half = 960. / (Metre * Page), Across2 = (Middle - 960.) / Metre;
+    const FTransform T = K.GetActorTransform(); const FVector P = T.GetLocation() / 100.;
+    const double A = FMath::DegreesToRadians(T.Rotator().Yaw + 26. + (bStaged ? 4. : 5.) * FMath::Sin(PhaseTime * .3f));
+    const FVector D(FMath::Cos(A), FMath::Sin(A), 0), Right(-D.Y, D.X, 0);
+    CamAt = P + D * Away + Right * Across2 + FVector(0, 0, bStaged ? 1.55 : 1.75);
+    const FVector Look = P + Right * Across2 + FVector(0, 0, bStaged ? .80 : .90);
+    Camera->SetActorLocationAndRotation(CamAt * 100., (Look - CamAt).Rotation());
+    Camera->GetCameraComponent()->SetFieldOfView(FMath::RadiansToDegrees(2. * FMath::Atan(Half / Away)));
 }
 void ARaceMode::Film(float Dt)
 {
@@ -510,15 +588,20 @@ void ARaceMode::Film(float Dt)
     {
         // The chosen racer waits on the course with the town and the sea behind; the camera drifts around them.
         const FTransform T = K->GetActorTransform(); const FVector P = T.GetLocation() / 100.; const float A = FMath::DegreesToRadians(T.Rotator().Yaw + 24.f + (bTall ? 0.f : bStaged ? 5.f : 20.f) * FMath::Sin(PhaseTime * .16f)); const FVector D(FMath::Cos(A), FMath::Sin(A), 0), Right(-D.Y, D.X, 0);
-        CamAt = P + D * (bTall ? 4.6 : bStaged ? 3.7 : 3.1) + FVector(0, 0, .95); const FVector Look = P + Right * (bTall ? 0. : bStaged ? .80 : .92) + FVector(0, 0, .60); Camera->SetActorLocationAndRotation(CamAt * 100., (Look - CamAt).Rotation()); Cam->SetFieldOfView(50); World3D->Pulse(0, 0); return;
+        CamAt = P + D * (bTall ? 4.6 : (K->Racer>=9) ? 4.3 : bStaged ? 3.7 : 3.1) + FVector(0, 0, .95); const FVector Look = P + Right * (bTall ? 0. : bStaged ? .80 : .92) + FVector(0, 0, (K->Racer>=9) ? .95 : .60); Camera->SetActorLocationAndRotation(CamAt * 100., (Look - CamAt).Rotation()); Cam->SetFieldOfView(50); World3D->Pulse(0, 0);
+        if (Cabinet::Has(K->Racer) && !bTall) Showroom(*K);
+        return;
     }
+#if WITH_EDITOR
+    if (ReelCamera && Phase == EPhase::Race) { FilmReel(*K, Dt); return; }
+#endif
     const FTransform T = K->GetActorTransform(); const FVector P = T.GetLocation() / 100.; const float V = K->Sim.Forward();
     FVector At; FRotator To; float Fov; K->Behead(View == EView::Seat && Phase != EPhase::Grid && Phase != EPhase::Done); const bool bOver = Phase == EPhase::Done && !bWatch;
     const FVector Fwd = T.GetRotation().GetForwardVector(), Flat = FVector(Fwd.X, Fwd.Y, 0).GetSafeNormal(); FVector Heading = Flat;
     if (K->Sim.V.Size2D() > 4) Heading = (Flat * .68 + FVector(K->Sim.V.X, K->Sim.V.Y, 0).GetSafeNormal() * .32).GetSafeNormal();
     if (Phase == EPhase::Grid || bOver || View == EView::Orbit)
     {
-        const float A = Phase == EPhase::Grid ? .9f + PhaseTime * .55f : 2.4f + PhaseTime * .30f; const float R = Phase == EPhase::Grid ? 3.5f : 4.0f;
+        const float A = Phase == EPhase::Grid ? .9f + PhaseTime * .55f : 2.4f + PhaseTime * .30f; const float R = (K->Racer>=9) ? 4.1f : Phase == EPhase::Grid ? 3.5f : 4.0f;
         const FVector D = FVector(Flat.X * FMath::Cos(A) - Flat.Y * FMath::Sin(A), Flat.X * FMath::Sin(A) + Flat.Y * FMath::Cos(A), 0);
         At = P + D * R + FVector(0, 0, 1.15);
         if (Phase == EPhase::Done)
@@ -527,7 +610,7 @@ void ARaceMode::Film(float Dt)
             const FSpot L = Course().At(FMath::Clamp(K->Along + float(FVector::DotProduct(At - P, Course().At(K->Along).Dir)), 0.f, Course().Length - 1.f)); const double Side = FVector2D::DotProduct(FVector2D(At - L.P), FVector2D(L.Right)), Room = FMath::Max(.5, double(L.Half) - .4); At -= FVector(L.Right.X, L.Right.Y, 0) * (Side - FMath::Clamp(Side, -Room, Room));
             FHitResult H; FCollisionQueryParams Q(TEXT("Cam"), false); if (GetWorld()->SweepSingleByObjectType(H, (P + FVector(0, 0, 1)) * 100., At * 100., FQuat::Identity, FCollisionObjectQueryParams(ECC_WorldStatic), FCollisionShape::MakeSphere(18), Q) && !H.bStartPenetrating) At = H.Location / 100.;
         }
-        To = (P + FVector(0, 0, .55) - At).Rotation(); Fov = 55; CamAt = At; CamTo = To; CamFov = Fov;
+        To = (P + FVector(0, 0, (K->Racer>=9) ? .95 : .55) - At).Rotation(); Fov = 55; CamAt = At; CamTo = To; CamFov = Fov;
     }
     else if (View == EView::Seat && !bWatch) { At = K->Eye() / 100.; To = (T.GetRotation() * FRotator(-7, 0, 0).Quaternion()).Rotator(); Fov = 88 + V * .25f; CamAt = At; CamTo = To; CamFov = Fov; }
     else
@@ -535,9 +618,9 @@ void ARaceMode::Film(float Dt)
         const bool Far = View == EView::Far; 
         // Someone right behind would stand between the camera and the player, so the camera climbs over them.
         float Want = 0; for (const auto& O : Karts) if (O != K) { const FVector R = O->Sim.Pose.P - P; const float B = -float(FVector::DotProduct(R, Heading)), W = FMath::Abs(float(R.X * Heading.Y - R.Y * Heading.X)); Want = FMath::Max(Want, FMath::Clamp((B - .5f) * 1.4f, 0.f, 1.f) * FMath::Clamp((7.5f - B) * .5f, 0.f, 1.f) * FMath::Clamp((2.1f - W) * 1.2f, 0.f, 1.f)); }
-        Tuck += (Want - Tuck) * FMath::Min(1.f, Dt * 4.f);
-        const float Back = Far ? 5.6f : 3.35f + V * .012f - .55f * Tuck, Up = Far ? 2.35f + .5f * Tuck : 1.42f + .95f * Tuck;
-        At = P - Heading * Back + FVector(0, 0, Up); To = (P + Heading * (Far ? 5. : 3.6) + FVector(0, 0, .55) - At).Rotation(); Fov = (Far ? 72.f : 76.f) + FMath::Square(V / 31.f) * 13.f + (K->Sim.Boost > 0 ? 9.f : 0.f);
+        Tuck += (Want - Tuck) * (1.f - FMath::Exp(-Dt * 4.5f));
+        const float Back = Far ? 5.6f : 3.6f + V * .012f - .26f * Tuck + ((K->Racer>=9) ? .48f : 0.f), Up = (Far ? 2.35f + .5f * Tuck : 1.42f + .95f * Tuck) + ((K->Racer>=9) && K->Ride <= 0 ? .65f : 0.f);
+        At = P - Heading * Back + FVector(0, 0, Up); To = (P + Heading * (Far ? 5. : 3.6) + FVector(0, 0, (K->Racer>=9) ? .67 : .5) - At).Rotation(); Fov = (Far ? 72.f : 76.f) + FMath::Square(V / 31.f) * 13.f + (K->Sim.Boost > 0 ? 6.f : 0.f);
         const float A = bCut ? 1.f : 1 - FMath::Exp(-Dt * 13.f), B = bCut ? 1.f : 1 - FMath::Exp(-Dt * 8.5f);
         FVector Rel = CamAt - P; const FVector Goal = At - P; if (!bCut) { Rel += K->Sim.V * -Dt * .10; } CamAt = P + (bCut ? Goal : FMath::Lerp(Rel, Goal, A));
         CamTo = FQuat::Slerp(CamTo.Quaternion(), To.Quaternion(), B).Rotator(); CamFov = FMath::Lerp(CamFov, Fov, bCut ? 1.f : 1 - FMath::Exp(-Dt * 4.f));
@@ -548,11 +631,11 @@ void ARaceMode::Film(float Dt)
     }
     bCut = false; Shake = FMath::Max(0.f, Shake - Dt * 2.6f);
     float Rough = 0; for (const auto& W : K->Sim.Wheel) Rough += W.bGround ? GripOf(W.Surface).Rough : 0; Rough *= .25f * FMath::Min(V / 12.f, 1.6f);
-    const float T0 = GetWorld()->GetTimeSeconds(), S = Shake * Shake * .05f + Rough * .7f;
+    const float T0 = GetWorld()->GetTimeSeconds(), S = Shake * Shake * .029f + Rough * .7f;
     const FVector Jolt(FMath::PerlinNoise1D(T0 * 23) * S, FMath::PerlinNoise1D(T0 * 27 + 9) * S, FMath::PerlinNoise1D(T0 * 31 + 4) * S);
     Camera->SetActorLocationAndRotation((CamAt + Jolt) * 100., CamTo + FRotator(Jolt.X * 22, Jolt.Y * 22, FMath::Clamp(K->Sim.G.Y, -2., 2.) * -.7)); Cam->SetFieldOfView(CamFov);
     if (bWatch) K->SetActorHiddenInGame(false);
-    for (auto& O : Karts) if (O != K) O->SetActorHiddenInGame((Phase == EPhase::Race || bWatch) && FVector::DistSquared(O->Sim.Pose.P + FVector(0, 0, .5), CamAt) < 2.2 * 2.2);
+    for (auto& O : Karts) if (O != K) O->SetActorHiddenInGame((Phase == EPhase::Race || bWatch) && FVector::DistSquared(O->Sim.Pose.P + FVector(0, 0, .5), CamAt) < 2.55 * 2.55);
     World3D->Pulse(V, Shake);
 }
 void ARaceMode::Watch()
@@ -565,6 +648,10 @@ void ARaceMode::Watch()
 }
 void ARaceMode::Tick(float Dt)
 {
+    TouchMask = Touch::Read(!bPaused && (Phase == EPhase::Count || Phase == EPhase::Race),
+                            Setup.bBalagan && !(Player() && Quiet(Course(),Player()->Along)));
+    bTouch = (TouchMask & Touch::Visible) != 0;
+    if (TouchMask & Touch::Pause) Pause(true);
     Super::Tick(Dt); Dt = FMath::Min(Dt, .1f); if (Soon && World3D->Whole()) { const FRaceSetup S = *Soon; Begin(S); }
     // On a very sharp screen the picture is built smaller and enlarged; the letters and buttons stay sharp. The Mac game builds it 2560 across, the
     // browser game with as many pixels as a 1920 x 1200 screen has: a laptop's sharp screen has 6 million, which is heat for detail nobody sees at speed.
@@ -597,6 +684,7 @@ void ARaceMode::Tick(float Dt)
         // The silent sound device makes a thirtieth of a second at every step, whatever the step is: every second one keeps -RaceTape in time with the picture.
         if (auto* V = IConsoleManager::Get().FindConsoleVariable(TEXT("au.nrt.RenderEveryTick"))) V->Set(Frame & 1);
     }
+    if (Tourney.ReplayTime>=0) { WatchReplay(Dt); return; }
     Net->Step(Dt); const bool bNet = Net->State() == EOnline::Racing || Net->State() == EOnline::Results;
     Audio->Step(Dt); if (bPaused && !bNet) { return; }
     PhaseTime += Dt; CallLeft = FMath::Max(0.f, CallLeft - Dt);
@@ -604,19 +692,38 @@ void ARaceMode::Tick(float Dt)
     {
         // With other people the room's clock runs the countdown and the race, so that everybody starts and finishes by the same second.
         const double T = bNet ? Net->RaceTime() : 0; if (bNet && Phase == EPhase::Grid) PhaseTime = float(T) + 7.2f;
-        if (Phase == EPhase::Grid && PhaseTime > (bAuto && !bTour && !bNet ? 1.f : 4.2f)) { Phase = EPhase::Count; PhaseTime = 0; bCut = true; }
+        if (Phase == EPhase::Grid && PhaseTime > (bAuto && !bTour && !bNet ? 1.f : (bNet ? 4.2f : 1.8f))) { Phase = EPhase::Count; PhaseTime = 0; bCut = true; }
         if (bNet && Phase == EPhase::Count) PhaseTime = float(T) + 3.f;
         if (Phase == EPhase::Count) { const int32 N = 3 - int32(PhaseTime); if (N != Counted && N > 0) { Counted = N; Audio->Flat(TEXT("Beep"), .7f); } }
-        if (Phase == EPhase::Count && PhaseTime > 3.f) { Phase = EPhase::Race; Counter::Event(TEXT("start")); PhaseTime = 0; Began = FPlatformTime::Seconds(); Audio->Flat(TEXT("Go"), .8f); for (auto& K : Karts) if (K->bPlayer || FMath::FRand() < .3f) Voice(*K, TEXT("Start")); }
+        if (Phase == EPhase::Count && PhaseTime > 3.f) { Phase = EPhase::Race;
+            if (bRecordEligible) ClubStart();
+            if (Setup.bBalagan && Tourney.ReadyAt>=2.55f && Tourney.bHeld && Player() && !Player()->bRemote && T<.5)
+            {
+                Player()->Sim.Boost=1.15f; Tourney.Feats|=1;
+                Say(TEXT("Perfect start"),TEXT(""),1.f, FLinearColor(1,.8f,.15f));
+            }
+            Counter::Event(TEXT("start")); PhaseTime = 0; Began = FPlatformTime::Seconds(); Audio->Flat(TEXT("Go"), .8f); for (auto& K : Karts) if (K->bPlayer || FMath::FRand() < .3f) Voice(*K, TEXT("Start")); }
         if (Phase == EPhase::Race || Phase == EPhase::Done) { RaceClock += Dt; if (Net->State() == EOnline::Racing) { const float Late = float(T) - RaceClock; RaceClock = FMath::Abs(Late) > .25f ? FMath::Max(0.f, float(T)) : RaceClock + Late * FMath::Min(1.f, Dt * 2.f); } }
-        ReadPad(Dt); Simulate(Dt); NaNach->Step(Dt); Standings(); if (Net->State() == EOnline::Racing) Net->Report(RaceClock - Pile);
+        if (Net->State() != EOnline::Results) { ReadPad(Dt); Simulate(Dt); if (Phase==EPhase::Race) FestivalStep(Dt); NaNach->Step(Dt); }
+        Standings();
+        if (Net->State() == EOnline::Racing) Net->Report(RaceClock - Pile);
         // The race can end before this player does: a minute after the first one home.
         if (Net->State() == EOnline::Results && Phase == EPhase::Race) { Phase = EPhase::Done; PhaseTime = 0; Audio->Music(TEXT("Music_Finish")); }
+        if (Phase==EPhase::Race && Player() && Player()->Racer==Cabinet::Lost && !Player()->bSanctuary &&
+            FMath::Fmod(RaceClock,8.f)<1.2f && FMath::FloorToInt(RaceClock*3)>FMath::FloorToInt((RaceClock-Dt)*3))
+            Audio->Flat(TEXT("Beep"),.22f,(FMath::FloorToInt(RaceClock*3)%2)?1.25f:.93f);
         Watch(); if (Phase == EPhase::Done && !bStaged && PhaseTime > 2.35f && (!bAuto || bTour) && Net->State() != EOnline::Racing) Stage();
     }
     Film(Dt); Effects->Step(Dt, CamAt);
+#if WITH_EDITOR
+    if (Reel()) return;
+#endif
     if ((bAuto && !bTour) || bViews) Harness(Dt);
 }
+#if WITH_EDITOR
+#include "AssetCompilingManager.h"
+#include "RaceReel.inl"
+#endif
 void ARaceMode::Views()
 {
     // Camera list from the command line file: name,x,y,z,yaw,pitch,fov in metres and degrees, or evenly spaced course points.
@@ -705,6 +812,14 @@ void ARaceMode::Harness(float Dt)
         Note(FString::Printf(TEXT("RACE_RESULT %s player=%.2f rank=%d unfinished=%d resets=%d falls=%.0f soft=%d frames=%d median=%.2fms p95=%.2fms p99=%.2fms gpu=%.1f/%.1fms scale=%.2f late=%d wall=%.0fs"), *Course().Id, K->Finish, K->Rank, Left, Resets, Fall, Soft, N, Q(.5f), Q(.95f), Q(.99f), G50, G95, Scale / N, Late, FPlatformTime::Seconds() - Began));
         // How long everybody drove with nothing to throw: all of it, and the longest stretch.
         FString Bare; for (const auto& X : Karts) Bare += FString::Printf(TEXT(" %d:%.0f/%.0f"), X->Rank, X->Bare, X->BareMost); Note(TEXT("RACE_BARE") + Bare);
+        if (bTestCup) {
+            if (!bTestReplay && Tourney.Line.Num()>2) { bTestReplay=true; Replay(); return; }
+            int32 Total=0; for(int32 Points:Tourney.Points) Total+=Points;
+            const bool Good=bTestReplay && Passport.Finishes==Tourney.Round+1 && Total==58*Passport.Finishes
+                && Tourney.Line.Num()>=3 && Tourney.Line.Num()<=512 && Left==0 && Passport.XP>=100*Passport.Finishes;
+            Note(FString::Printf(TEXT("CUP_TEST %s round=%d score=%d xp=%d samples=%d feats=%d"),Good?TEXT("PASS"):TEXT("FAIL"),Tourney.Round+1,Total,Passport.XP,Tourney.Line.Num(),Tourney.Feats));
+            if (Good && Tourney.Round<3) { bTestReplay=false; AdvanceCup(); return; }
+        }
         if (Loops-- > 0) { NextShot = 0; Begin(Setup); return; }
         FPlatformMisc::RequestExit(false); bAuto = false; Phase = EPhase::Menu;
     }

@@ -1,5 +1,18 @@
 # Credits and sources
 
+The Jerusalem circuit adapts 876 building footprints and landmark positions from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL 1.0 and elevation samples from [Mapzen terrain tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (SRTM). The widened streets, roof ramps and racing line are fictional. See [the route source](scripts/race/cities/).
+
+## Jerusalem reference photographs
+
+These views informed silhouettes, surface treatments and sightlines. The photographs stay outside the game.
+
+| Subject | Source |
+|---|---|
+| City gates | [Jaffa](https://commons.wikimedia.org/wiki/File:Jaffa_Gate_Jerusalem.jpg), [Dung](https://commons.wikimedia.org/wiki/File:Jerusalem_Dungtor_BW_1.JPG), [Zion](https://commons.wikimedia.org/wiki/File:Jerusalem_Ziongate_BW_4.JPG) |
+| Street and market vaults | [David Street entrance](https://ilyabirman.ru/meanwhile/pictures/jerusalem-IMG_2147.jpg), [covered Cardo](https://www.biblewalks.com/Photos4/Cardo9.jpg) |
+| Jewish Quarter | [Hurva Synagogue](https://commons.wikimedia.org/wiki/File:18067-Jerusalem_(28992334565).jpg), [Batei Mahase](https://commons.wikimedia.org/wiki/File:Batey_mahase.jpg) |
+| Eastern skyline | [Dome of the Rock](https://commons.wikimedia.org/wiki/File:Jerusalem_DomeoftheRock_J65_(cropped).JPG), [Western Wall plaza](https://commons.wikimedia.org/wiki/File:Westernwall2.jpg), [aerial view](https://commons.wikimedia.org/wiki/File:Temple_Mount_(Aerial_view,_2007)_07.jpg) |
+
 ## Reference photographs
 
 Used to study the place and to compare the game against it. None is used as a texture in the game.
@@ -69,6 +82,19 @@ Used to study the place and to compare the game against it. None is used as a te
 | [Alma Beach, 2019 (03).jpg](https://commons.wikimedia.org/wiki/File:Alma_Beach,_2019_(03).jpg) | Bahnfrend | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
 | [143482 jaffa PikiWiki Israel.jpg](https://commons.wikimedia.org/wiki/File:143482_jaffa_PikiWiki_Israel.jpg) | רוני קניגסברג | [CC BY 2.5](https://creativecommons.org/licenses/by/2.5) |
 
+## Satire drivers' reference portraits
+
+These portraits informed the six satire drivers' likenesses. The photographs stay outside the game.
+
+| Photograph | Author | License |
+|---|---|---|
+| [Gadi Eisenkot 2 (cropped2).jpg](https://commons.wikimedia.org/wiki/File:Gadi_Eisenkot_2_(cropped2).jpg) | יהב טרודלר (Yahav Trudler, Yahav Studio) | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
+| [Benjamin Netanyahu, February 2023 (cropped)(b).jpg](https://commons.wikimedia.org/wiki/File:Benjamin_Netanyahu,_February_2023_(cropped)(b).jpg) | Avi Ohayon | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
+| [Naftali Bennett official portrait.jpg](https://commons.wikimedia.org/wiki/File:Naftali_Bennett_official_portrait.jpg) | Avi Ohayon | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
+| [Avigdor Lieberman 2026 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Avigdor_Lieberman_2026_(cropped).jpg) | הילה אלמשעלי | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
+| [Yair Golan (SHL 9404) (cropped2).jpg](https://commons.wikimedia.org/wiki/File:Yair_Golan_(SHL_9404)_(cropped2).jpg) | Shlomi Amsalem | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) |
+| [Itamar Ben Gvir 3 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Itamar_Ben_Gvir_3_(cropped).jpg) | אלון נוריאל | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
+
 ## In the game
 
 - Skies: `kloofendal_48d_partly_cloudy_puresky` and `kloppenheim_06_puresky` (graded warmer for the evening), Poly Haven, CC0.
@@ -76,4 +102,5 @@ Used to study the place and to compare the game against it. None is used as a te
 - City layout: from the author's earlier Tel Aviv city project. Streets and coastline of Tel Aviv, and the streets, lake and park of Uman, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Building footprints, © OpenStreetMap contributors and [Overture Maps Foundation](https://docs.overturemaps.org/attribution/#buildings), ODbL 1.0. Building heights and city layers: [Tel Aviv-Yafo Municipality](https://gisn.tel-aviv.gov.il/arcgis/rest/services/IView2/MapServer), under its public information license.
 - Terrain: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - The Na Nach song: [ננחנחמנחמן מאומן | מלווה מלכה בקבר דוד המלך](https://www.youtube.com/watch?v=NY6BbTLZaYs), recorded live at King David's Tomb in Jerusalem on a Saturday night in November 2024, by [King David's Tomb](https://www.youtube.com/channel/UCkXa3bt774HQQSboy1S_Uxg), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changed: cut to 55 seconds, brought to an even beat and made to loop, with the singing brought forward.
-- Characters, karts, props, signs, voices, other music and effects: generated through Higgsfield for this project, then rebuilt or cleaned in Blender.
+- The engine, tire scrub, road texture, turbo and four course ambiences were generated with OpenAI Sound and edited for racing.
+- Characters, karts, props, signs, voices, other music and other effects were generated through Higgsfield for this project. The six satire drivers were generated through fal.ai, with Nano Banana Pro for the pictures and Meshy for the models. The 3D assets were rebuilt or cleaned in Blender.

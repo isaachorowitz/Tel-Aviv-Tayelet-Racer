@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#092d3e" />
+    <title>Quick Race · Tayelet Racer</title>
+    <link rel="icon" href="icon.png" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="audience.js"></script>
+    <script defer src="courses.js"></script>
+    <script defer src="race.js"></script>
+    <script defer src="art.js"></script>
+    <script defer src="scene.js"></script>
+    <script defer src="sound.js"></script>
+    <script defer src="game.js"></script>
+  </head>
+  <body>
+    <canvas aria-hidden="true"></canvas>
+    <output id="audience">Counting players…</output>
+    <main id="garage">
+      <header>
+        <div class="brand">
+          <small>TEL AVIV <span lang="he" dir="rtl">טיילת תל אביב</span></small>
+          <h1>Tayelet Racer</h1>
+        </div>
+        <div class="actions">
+          <button id="help" aria-label="How to race">?</button><button id="audio" aria-label="Sound"></button>
+        </div>
+      </header>
+      <section class="panel">
+        <div class="row"><strong>Quick Race</strong><span id="profile"></span></div>
+        <div class="select">
+          <button id="prevCity" aria-label="Previous course">‹</button>
+          <button id="city" aria-label="Choose course"></button>
+          <button id="nextCity" aria-label="Next course">›</button>
+        </div>
+        <div class="select">
+          <button id="prevRide" aria-label="Previous ride">‹</button>
+          <button id="ride" aria-label="Choose ride">
+            <img alt="" id="portrait" /><span id="rider"></span>
+          </button>
+          <button id="nextRide" aria-label="Next ride">›</button>
+        </div>
+        <div class="row meta"><span id="best"></span><span id="wins"></span></div>
+        <button id="start" class="go">Start Race</button>
+        <nav>
+          <a href="https://tayelet.ziplyne.agency/club/">Race Club</a
+          ><a href="https://tayelet.ziplyne.agency/play/">Full Game Online ↗</a>
+        </nav>
+      </section>
+    </main>
+    <section id="hud" hidden>
+      <div class="dash">
+        <div id="position"></div>
+        <div id="timing">
+          <span id="clock"></span><progress id="route" max="1" value="0"></progress><span id="place"></span>
+        </div>
+        <button id="pause" aria-label="Pause">Ⅱ</button>
+      </div>
+      <div id="toast" role="status"></div>
+      <div id="rpm"><span id="speed"></span><span id="stars"></span></div>
+      <div id="touch">
+        <div>
+          <button id="left" aria-label="Steer left">‹</button
+          ><button id="right" aria-label="Steer right">›</button>
+        </div>
+        <div><button id="item" disabled>Item</button><button id="drift">Drift</button></div>
+      </div>
+    </section>
+    <section id="cover" hidden>
+      <div class="panel" role="dialog" aria-modal="true" aria-labelledby="title">
+        <h2 id="title"></h2>
+        <div id="sheet"></div>
+        <button id="primary" class="go"></button>
+        <button id="secondary"></button>
+      </div>
+    </section>
+    <noscript>Enable JavaScript to race.</noscript>
+  </body>
+</html>

@@ -57,6 +57,7 @@ async function load() {
     if (!r.ok) throw 0;
     const d = await r.json();
     for (const k of ["now", "racing", "players", "downloads", "starts", "finishes", "rooms", "inRooms"]) $(k).textContent = n(d[k]);
+    if (d.capped) $("players").textContent += "+";
     $("days").replaceChildren(...d.days.map((x) => {
       const tr = document.createElement("tr");
       const cells = [x.day === d.today ? "Today" : label.format(new Date(x.day)), ...[x.players, x.new, x.peak, x.opens, x.starts, x.finishes, x.online, x.onlineDone, x.downloads].map(n)];

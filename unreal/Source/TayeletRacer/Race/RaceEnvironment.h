@@ -23,6 +23,8 @@ public:
     void Finish();
     virtual void BeginPlay() override;
     virtual void Tick(float Dt) override;
+    TArray<TWeakObjectPtr<USceneComponent>> PrayerRows;
+    TWeakObjectPtr<USceneComponent> RooftopBanner;
     UPROPERTY() TObjectPtr<UDirectionalLightComponent> Sun;
     UPROPERTY() TObjectPtr<USkyLightComponent> Sky;
     UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Haze;

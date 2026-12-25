@@ -43,7 +43,25 @@ Play at https://tayelet.ziplyne.agency, in Chrome or Edge on a computer, or down
 
 The controls you need show along the bottom of the screen as you race, with the letters of your own keyboard or the buttons of your gamepad. Each one goes away once you've used it. **Show Controls** on the pause screen turns them off.
 
-Four courses: **Boardwalk** (3.5 km on the promenade), **Street** (3.5 km on Herbert Samuel and HaYarkon), **Sea to Street**, which changes between the two through the connecting ramps, and **Uman** (1.7 km at dusk, from the airport buses to the dancing past the narrow bridge).
+In the development build, compatible touch browsers have steering arrows and a Gas button. Hold Gas and slide up to drift, then slide back for a boost. Tap Item to use the same item as E or X. Kobi rides Lime, a scooter with tighter steering and a lower top speed. The daily course earns one stamp per UTC day for a solo finish. Personal bests stay on the device, separately for each course and mode.
+
+Hookah sends a puff at the nearest chaser. Smokescreen blocks hits for two seconds. Shoko Basakit boosts and clears your view. Arak gives the next racer ahead double vision at the edges. All four use the existing item button.
+
+The original four courses are **Boardwalk** (3.5 km on the promenade), **Street** (3.5 km on Herbert Samuel and HaYarkon), **Sea to Street**, which changes between the two through the connecting ramps, and **Uman** (1.7 km at dusk, from the airport buses to the dancing past the narrow bridge).
+
+## Tel Aviv vs Jerusalem expansion
+
+The development build adds six courses. Take the rooftop jump above the shuk in **Jerusalem**, descend the Carmel in **Haifa**, dodge taxis on **Rothschild**, race the **Eilat** waterfront, follow the shoreline of the **Dead Sea** or climb from **Tel Aviv to Jerusalem**. Jerusalem keeps racing outside the Kotel plaza and disables weapons and sponsor signs along the overlook.
+
+Choose any of 16 rides, including an electric bike, delivery scooter, tuk-tuk, electric wheelchair, miniature Sherut and golf cart. In Balagan, press the accelerator as the countdown ends, follow closely to slipstream, hold drift over a jump for a trick and land upright to boost. Look for the green edges of the elevated shortcut. The new pickups are Bamba, flying bourekas, amba, a parking inspector, a burst pipe, pigeons and a honking taxi.
+
+**Grand Prix** runs four races with cumulative points. In **Garage & Club**, customize a ride and toggle ghost racing. Daily stamps, a weekly tour, holiday medals and achievements earn XP. At level four, choose Violet GT on an original kart for the winged edition. No purchase changes performance.
+
+Use **Race Club** to link a profile, compare times by course and mode, challenge a friend, run a private tournament or represent a city in ranked races. A Mac can link for a session using a one-time code copied from the club. See the [club contract](docs/club-api.md) and [multiplayer protocol](docs/multiplayer.md). Release the browser client, Mac build, rooms and club together.
+
+**Quick Race** is a short offline sprint in the browser and the [iPhone and Android apps](mobile/README.md). It uses a separate clock and local records. The full Unreal race has its own larger download. See the [build and playtest notes](docs/racing-plan.md).
+
+## Race modes
 
 **Simulation** is a plain kart race. **Balagan** adds items from the coolers on the road: hummus, falafel, a matkot ball, limonana, krembo, Savta's slipper, schug, chickpeas, a watermelon, a parking ticket and a scooter. In Balagan, hold a slide through a turn and let go for a boost: the longer the slide, the bigger the boost. Drive through all five words, Na, Nach, Nachma, Nachman and Me'uman, for eight seconds of full Na Nach.
 
@@ -82,7 +100,11 @@ Setting `ROOMS` in `wrangler.jsonc` to anything but `on` and deploying closes ra
 
 Every version gets a new file name, because the old one may be saved in caches. `site/` is a Cloudflare Worker: the page in `public/`, the counter in `src/counter.ts`, the browser version's files in `src/play.ts`, the rooms in `src/rooms.ts` and `src/room.ts`. `npm run dev` runs it at port 8799. Setting `COUNT` to `off` in `wrangler.jsonc` and deploying stops every game from reporting.
 
-The game sends one small message a minute with a random player number, never a name or address. Test runs do not report. `-NoCount` keeps any run quiet, `-CountTo=http://127.0.0.1:8799/api/beat` sends to the local site, and `-RaceTier=0`, `1` or `2` fixes the picture setting, which the game otherwise picks by itself.
+The public counter shows all-time anonymous player IDs and the number recently online. A browser using Quick Race and the full game shares one ID, seeded from the full game's saved ID when available. Mac and packaged mobile apps each have their own saved ID. One person can play on multiple devices, and clearing storage can create another ID. These counts do not measure unique people, ad impressions or verified reach.
+
+The landing page, Race Club and the full game's loading page read `GET /api/audience` without registering anyone. Its response contains only `players`, `now` and `capped`, cached for 15 seconds. The game sends `POST /api/beat` and reads those same figures and `next` from the single counter. The older `GET /api/now` still returns only `now`. The all-time count stops admitting IDs at 2,000,000 and then displays a plus sign. Online IDs expire after 2.5 reporting intervals. A failed refresh keeps the last known total and removes the online figure. With no successful refresh the count is unavailable.
+
+A visible game normally reports every minute, backing off to two or five minutes under load. The full game also reports race events at least five seconds apart. Failed requests back off up to an hour. Browser polling pauses while hidden. Test runs do not register players. Use `?nocount=1` on the web or `-NoCount` on Mac. `-CountTo=http://127.0.0.1:8799/api/beat` directs the Mac game to the local site, and `-RaceTier=0`, `1` or `2` fixes the picture setting, which the game otherwise picks by itself.
 
 ## Browser version
 
@@ -93,13 +115,15 @@ scripts/web/build.sh all                                                 # copy,
 CONFIG=Development scripts/web/build.sh cook                             # a build that accepts test switches in the address
 NAMES='C_ D_' scripts/web/build.sh copy light                            # redo some models from the originals
 FRESH=1 scripts/web/build.sh all                                         # after a change to lighten.py; new content is found by itself
-scripts/release/upload.sh ~/Library/Caches/tayelet-racer/web/out/Wasm web/1.3.0    # a new folder for every release
+scripts/release/upload.sh ~/Library/Caches/tayelet-racer/web/out/Wasm web/1.4.0    # a new folder for every release
 cd site && npm test && npm run deploy                               # after pointing PLAY in wrangler.jsonc at that folder
 ```
 
 Set `PLAY` back to the earlier folder and deploy to undo a release. An empty `PLAY` sends `/play/` to the front page. `scripts/web/lighten.py` sets each model's triangle count and picture sizes, `scripts/web/project/` holds the browser settings and the loading screen, and `scripts/web/fixtures.json` is the full-race test for Epic's `webrun.py`. `?nocount=1` at the end of the address keeps a test visit out of the numbers.
 
-`CONFIG=Shipping scripts/web/build.sh stage` is enough after a change to the code or the page. Safari visitors to `/play/` go to the front page, which offers them the Mac download first (`site/src/play.ts`, `site/public/app.js`), and phones get a link to send to a computer.
+`CONFIG=Shipping scripts/web/build.sh stage` refreshes code and the page. Both BC and ASTC texture sets use the same executable. The loader selects the supported set and checks WebGPU and memory on the device. Visitors without WebGPU can share a link. The optional `MOBILE_TEXTURES=0` build is for local desktop testing only.
+
+The development build uses [room protocol 2](docs/multiplayer.md). Release the Worker, browser files and Mac download together under a new version. Keep the existing public folder intact. See the [design and measurement plan](docs/racing-plan.md) and [player requests](docs/player-requests.md).
 
 The browser tests run in hidden Chrome. Set `PW` to a `playwright-core` folder first, and give each one a folder for its pictures and log:
 

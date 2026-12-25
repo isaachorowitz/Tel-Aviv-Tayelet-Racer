@@ -7,10 +7,10 @@ namespace Race
         // Keys ramp toward full lock and return faster than they go in, so a tap is a small correction.
         // They are all or nothing, so at speed they wind on more slowly and stop near what the tires can hold. The handbrake gives back the full lock.
         const float Quick = FMath::Clamp((Kart.Forward() - 6.f) / 16.f, 0.f, 1.f), Want = F.Keys * (F.bSlide ? 1.f : FMath::Lerp(1.f, .62f, Quick));
-        if (Kart.T.bArcade && (F.bSlide != bWasSlide || F.Keys * Wheel < 0)) Wheel = 0;
+        if (Kart.T.bArcade && (F.bSlide != bWasSlide || F.Keys * Wheel < 0)) Wheel *= .18f;
         bWasSlide = F.bSlide;
         const bool Widen = Kart.T.bArcade && F.bSlide && Kart.SlideDir * Want < 0;
-        const float Rate = Want == 0 || Widen ? 7.5f : Want * Wheel < 0 ? 9.f : FMath::Lerp(3.4f, F.bSlide ? 3.4f : 1.7f, Quick); Wheel += FMath::Clamp(Want - Wheel, -Rate * Dt, Rate * Dt);
+        const float Rate = Want == 0 || Widen ? 7.5f : Want * Wheel < 0 ? 9.f : FMath::Lerp(3.4f, F.bSlide ? 3.4f : 2.35f, Quick); Wheel += FMath::Clamp(Want - Wheel, -Rate * Dt, Rate * Dt);
         float Stick = FMath::Abs(F.Stick) < .11f ? 0.f : (F.Stick - FMath::Sign(F.Stick) * .11f) / .89f; Stick = FMath::Sign(Stick) * FMath::Pow(FMath::Abs(Stick), 1.45f);
         FKartInput In; In.Steer = FMath::Abs(Stick) > .01f ? Stick * (F.bSlide ? 1.f : FMath::Lerp(1.f, .8f, Quick)) : Wheel;
         In.Throttle = F.Gas; In.Brake = F.Stop; In.Hand = F.bSlide; return In;

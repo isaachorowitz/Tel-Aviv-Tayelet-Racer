@@ -3,6 +3,7 @@ from pathlib import Path
 import unreal as u
 ROOT=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir())).parent;D=ROOT/'world/race/audio';F='/Game/Race/Audio';L=u.EditorAssetLibrary
 LOOP=('Crowd','Sea','Skid','Wind','Rumble','Engine_Idle','Engine_Low','Engine_Mid','Engine_High','Music_Balagan','Music_Menu','Music_Pure');tasks=[]
+LOOP += ('Alley','Surf','Boulevard','DryWind','Tarmac','Scrub','Motor_Idle','Motor_Low','Motor_Mid','Motor_High')
 for p in sorted(D.glob('*.wav')):
     a=ROOT/'unreal/Content/Race/Audio'/(p.stem+'.uasset')
     if a.exists() and a.stat().st_mtime>p.stat().st_mtime: continue

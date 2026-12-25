@@ -10,12 +10,12 @@ class IWebSocket; class AKart; class ARaceMode; struct FRaceSetup;
  */
 namespace Race
 {
-    inline constexpr int32 NetVersion = 1, MaxSeats = 8;
+    inline constexpr int32 NetVersion = 2, MaxSeats = 8;
     enum class EOnline : uint8 { Off, Joining, Lobby, Racing, Results, Lost };
 
     struct FSeat { int32 Seat = -1, Racer = 0; FString Name; bool bReady = false, bAway = false; };
     /** One kart on the grid. Its place in the list is the kart's index in every player's game. Seat -1 is a computer rival, driven by the host. */
-    struct FGridSlot { int32 Seat = -1, Racer = 0; FString Name; };
+    struct FGridSlot { int32 Seat = -1, Racer = 0; FString Name; int32 Style = 0; };
 
     /** Something that happened in the food fight. Sent as it stands, so keep it at 28 bytes and plain. */
     struct FItemEvent

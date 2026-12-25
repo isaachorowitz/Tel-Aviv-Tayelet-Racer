@@ -1,4 +1,6 @@
 #include "RaceHudPage.h"
+#include "RideIcons.h"
+#include "BonusArt.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformApplicationMisc.h"
@@ -248,7 +250,7 @@ void SRaceHud::LobbyPage(FPage& P) const
     else if (const FSeat* B = R.Seats.FindByPredicate([&R](const FSeat& Q) { return Q.Seat == R.Host; })) Said = {TEXT("Waiting for "), Known(B->Name, B->Racer), TEXT(" to start")};
     P.Parts(Said, X + 4, 1008, 25, Fade(Sand, .85f));
     // This player's own corner, under the kart: the name and the face.
-    const int32 N = Racers().Num(); const float Fw = FMath::Min(92.f, (784.f - 48 + 10) / N - 10), Pw = N * (Fw + 10) - 10 + 48, L = 1824 - Pw, T = 1020 - Fw - 24 - 84; P.Box(L, T - 8, Pw, 1020 - T + 8, Fade(Ink, .84f), 34); ++P.L;
+    const int32 N = Racers().Num(); constexpr int Cols=11; const float Fw=56, Pw=Cols*(Fw+10)-10+48, L=1824-Pw, T=1020-2*(Fw+10)-104; P.Box(L, T - 8, Pw, 1020 - T + 8, Fade(Ink, .84f), 34); ++P.L;
     if (R.bPublic) { const auto& Q = Racers()[FMath::Clamp(S.Racer, 0, N - 1)]; P.Text(Q.Name, L + 26, T + 36, 38, Sand); P.Text(Q.Hebrew, L + Pw - 26, T + 36, 32, Sun, true, 1); }
     else
     {
@@ -259,7 +261,7 @@ void SRaceHud::LobbyPage(FPage& P) const
     }
     for (int32 I = 0; I < N; ++I)
     {
-        const float A = L + 24 + I * (Fw + 10), B = 1020 - Fw - 20; const bool b = S.Racer == I; P.Box(A, B, Fw, Fw, b ? Sand : Fade(Racers()[I].Paint * .55f + Deep * .45f, .95f), 18); if (b) P.Ring(A - 4, B - 4, Fw + 8, Fw + 8, Row == 8 ? Sun : Coral, 21, 5); ++P.L; P.Image(Pic(FString(TEXT("Face_")) + Racers()[I].Id), A + 4, B + 3, Fw - 8, Fw - 3); --P.L; Zone(P, A, B, Fw + 10, Fw, 8, I);
+        const float A = L + 24 + I%Cols * (Fw + 10), B = T + 84 + I/Cols * (Fw+10); const bool b = S.Racer == I; P.Box(A, B, Fw, Fw, b ? Sand : Fade(Racers()[I].Paint * .55f + Deep * .45f, .95f), 18); if (b) P.Ring(A - 4, B - 4, Fw + 8, Fw + 8, Row == 8 ? Sun : Coral, 21, 5); ++P.L; if (const auto* Q = Portrait(I); !Q) DrawRide(P,I,A+Fw/2,B+Fw/2,Fw-4,1); else P.Image(Q, A + 4, B + 3, Fw - 8, Fw - 3); --P.L; Zone(P, A, B, Fw + 10, Fw, 8, I);
     }
     if (!Why().IsEmpty()) Pill(P, 1824, 48, Why(), Coral); else if (R.bRaceOn) Pill(P, 1824, 48, TEXT("They're racing now. You're in the next one."), Sun);
 }

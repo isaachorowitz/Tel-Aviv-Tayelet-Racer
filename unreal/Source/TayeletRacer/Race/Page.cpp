@@ -5,20 +5,11 @@
 
 namespace Race::Page
 {
-    int32 Beat(const FString& Json)
+    void Beat(const FString& Json)
     {
-        // ?nocount=1 in the address is for tests.
-        return MAIN_THREAD_EM_ASM_INT({
-            // No comma outside brackets in here: it would split this macro.
-            var body = UTF8ToString($0);
-            var rest = (globalThis.tayeletRest || 0) - Date.now();
-            // A busy counter asks to be told less often; a stopped one (an hour) is not told anything.
-            var quiet = rest > 600000 || (rest > 0 && body.indexOf("\"e\":\"\"") > 0);
-            if (location.hostname === "tayelet.ziplyne.agency" && !/[?&]nocount=1/.test(location.search) && !quiet)
-                fetch("/api/beat", { method: "POST", headers: { "Content-Type": "application/json" }, body: body })
-                    .then(function (r) { return r.ok ? r.json() : { now: 0, next: 120 }; })
-                    .then(function (j) { globalThis.tayeletNow = j.now | 0; globalThis.tayeletRest = Date.now() + Math.max(0, (j.next | 0) - 5) * 1000; }, function () { globalThis.tayeletNow = 0; });
-            return globalThis.tayeletNow | 0;
+        // The same page owns the loading count, game requests and shared browser ID.
+        MAIN_THREAD_EM_ASM({
+            if (globalThis.tayeletBeat) globalThis.tayeletBeat(JSON.parse(UTF8ToString($0)));
         }, TCHAR_TO_UTF8(*Json));
     }
     void Keep(const FString& Name, const TArray64<uint8>& Png)
@@ -104,14 +95,14 @@ namespace Race::Page
             var mine = globalThis.tayeletAsk = (globalThis.tayeletAsk | 0) + 1;
             var tell = function (n) { if (mine === globalThis.tayeletAsk) globalThis.tayeletRoom = n; };
             globalThis.tayeletRoom = 0;
-            fetch(UTF8ToString($0), { method: "POST", headers: { "Content-Type": "application/json" }, body: "{\"v\":1}", signal: AbortSignal.timeout(10000) })
+            fetch(UTF8ToString($0), { method: "POST", headers: { "Content-Type": "application/json" }, body: "{\"v\":2}", signal: AbortSignal.timeout(10000) })
                 .then(function (r) { return r.ok ? r.json().then(function (j) { tell(Number(j.code) || -1); }) : tell(-r.status); })
                 .catch(function () { tell(-1); });
         }, TCHAR_TO_UTF8(*Url));
     }
     void Step()
     {
-        if (!Waiting) return; const int32 N = MAIN_THREAD_EM_ASM_INT({ return globalThis.tayeletRoom | 0; }); if (!N) return;
+        ClubStep(); if (!Waiting) return; const int32 N = MAIN_THREAD_EM_ASM_INT({ return globalThis.tayeletRoom | 0; }); if (!N) return;
         auto Then = MoveTemp(Waiting); Waiting = nullptr; Then(N);
     }
     void Share(const FString&, const FString& Link)
@@ -146,7 +137,7 @@ namespace Race::Page
     TCHAR Key(TCHAR Letter) { return !Azerty() ? Letter : Letter == 'W' ? 'Z' : Letter == 'A' ? 'Q' : Letter; }
     void NewRoom(const FString& Url, TFunction<void(int32)> Then)
     {
-        auto Q = FHttpModule::Get().CreateRequest(); Q->SetURL(Url); Q->SetVerb(TEXT("POST")); Q->SetHeader(TEXT("Content-Type"), TEXT("application/json")); Q->SetTimeout(10); Q->SetContentAsString(TEXT("{\"v\":1}"));
+        auto Q = FHttpModule::Get().CreateRequest(); Q->SetURL(Url); Q->SetVerb(TEXT("POST")); Q->SetHeader(TEXT("Content-Type"), TEXT("application/json")); Q->SetTimeout(10); Q->SetContentAsString(TEXT("{\"v\":2}"));
         Q->OnProcessRequestComplete().BindLambda([Then](FHttpRequestPtr, FHttpResponsePtr R, bool bOk)
         {
             TSharedPtr<FJsonObject> J; FString Code; if (!bOk || !R) { Then(-1); return; } if (R->GetResponseCode() / 100 != 2) { Then(-R->GetResponseCode()); return; }
