@@ -85,9 +85,17 @@ public:
     UPROPERTY() TObjectPtr<AKart> PaceKart;
     UPROPERTY() TArray<TObjectPtr<AKart>> Commuters;
     Race::FBypass Bypass;
+    float Pads[2]{};   // the lips of the two jump ramps, 0 when there are none
+    /** How far a jump ramp or the raised lane stands above the road here. */
+    float Rise(float Along, float Side) const;
+    void Climb(AKart& K, int32 I, float Dt);
+    void Launch(AKart& K, int32 I, float Was);
+    void DrawRamp(float Lip);
     int32 TouchMask = 0;
     bool bTouch = false, bRecordEligible = false;
     FRaceSetup Setup; TOptional<FRaceSetup> Soon;   // a race asked for before the whole city was here: it starts by itself
+    /** Where on the 1920 by 1080 page the menu leaves room for the car: its middle, and its size. The page sets it. */
+    FVector CarSpot = FVector(1528, 408, 1);
     EPhase Phase = EPhase::Menu; EView View = EView::Chase;
     UPROPERTY() TArray<TObjectPtr<AKart>> Karts;
     UPROPERTY() TObjectPtr<ARaceEnvironment> World3D;
@@ -125,7 +133,7 @@ protected:
     void Play(const FString& File);
     void Harness(float Dt);
 #if WITH_EDITOR
-    bool Reel();
+    bool Reel(); bool RidePictures();
     float ReelFrom=0;
     int32 ReelCamera=0;
     void FilmReel(AKart& K, float Dt);

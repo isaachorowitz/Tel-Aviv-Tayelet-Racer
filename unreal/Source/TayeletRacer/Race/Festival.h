@@ -12,8 +12,9 @@ namespace Race
     }
     struct FDriverBonus
     {
-        float LastAlong=0, Draft=0, Cooldown=0, Air=0;
+        float LastAlong=0, Draft=0, Cooldown=0, Air=0, High=0;
         bool bJump=false, bTrick=false, bLane=false;
+        bool bPad[2]{};   // came to this ramp from its low end
         float LineTime=0;
         int32 Traffic=0;
         uint32 Passed=0;
@@ -21,19 +22,51 @@ namespace Race
     };
     struct FBypass
     {
-        float Start=0, End=0, Center=0;
+        float Start=0, End=0, Center=0, Wide=1.53f;
         static FBypass For(const FCourse& C)
         {
-            if (C.Id==TEXT("jerusalem")) return {354,451,-2.35f};
+            if (C.Id==TEXT("jerusalem")) return {354,451,-2.95f,2.15f};   // as far as the barrier: no kart fits between the two
             if (C.Id==TEXT("rothschild")) return {320,450,4};
             if (C.Id==TEXT("intercity")) return {720,960,-4.5f};
             return {};
         }
-        bool Inside(float S,float Side) const { return Start>0 && S>Start && S<End && FMath::Abs(Side-Center)<1.53f; }
+        bool Inside(float S,float Side) const { return Start>0 && S>Start && S<End && FMath::Abs(Side-Center)<Wide; }
         float Height(float S) const
         {
             const float D=FMath::Min(S-Start,End-S);
             return FMath::SmoothStep(0.f,16.f,D)*1.25f;
+        }
+    };
+    /** The two jump ramps of a course, from barrier to barrier. The wheels and the picture use the same height. */
+    struct FRamp
+    {
+        static constexpr float Long=4.5f, High=.48f;
+        static float Height(float FromLip)
+        {
+            const float T=1.f+FromLip/Long; constexpr float Ease=.35f;
+            if (T<=0 || T>1) return 0;
+            return High*(T<Ease ? T*T/(2*Ease) : T-Ease*.5f)/(1-Ease*.5f);
+        }
+        /** Where the lip stands: near the usual place, on the straightest road there, clear of the coolers and the raised lane. */
+        static float Find(const FCourse& C, int32 I)
+        {
+            if (I==0 && C.Id==TEXT("jerusalem")) return 312.f;
+            const float Base=C.Length*(I==0 ? .22f : .73f); const auto Lane=FBypass::For(C);
+            float Best=Base, Least=1e9f;
+            for (float Off=-150;Off<=150;Off+=2)
+            {
+                const float A=Base+Off; if (A<60 || A>C.Length-130) continue;
+                float Cost=FMath::Abs(Off)*.04f;
+                for (float S=A-10;S<A+28;S+=2)
+                    Cost+=FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(float(FVector::DotProduct(C.At(S).Dir.GetSafeNormal2D(),C.At(S+2).Dir.GetSafeNormal2D())),-1.f,1.f)));
+                if (Lane.Start>0 && A+35>Lane.Start && A-Long-10<Lane.End) Cost+=1000;
+                if (Quiet(C,A-10) || Quiet(C,A+30)) Cost+=1000;
+                for (float Row=130;Row<C.Length;Row+=165) for (float At : {Row,Row+20})
+                    Cost+=At>A-Long-16 && At<A+2 ? 60 : At>=A+2 && At<A+24 ? 8 : 0;
+                for (int32 J=0;J<8;++J) { const float P=C.Length*(.128f+.104f*J); if (P>A-Long-2 && P<A+2) Cost+=60; }
+                if (Cost<Least) { Least=Cost; Best=A; }
+            }
+            return Best;
         }
     };
     struct FTracePoint { float Time=0, Along=0, Side=0; };
@@ -52,10 +85,6 @@ namespace Race
             for (auto& S : Drivers) S={};
             Feats=0; ReadyAt=ReplayTime=-1; Visible=0; bHeld=bSign=false;
             Line.Reset(); Target.Reset(); Status.Reset();
-        }
-        static float Pad(const FCourse& C, int32 I)
-        {
-            return I==0 && C.Id==TEXT("jerusalem") ? 312.f : C.Length*(I==0 ? .22f : .73f);
         }
         static float Prop(const FCourse& C, int32 I) { return C.Length*(.128f+.104f*I); }
         static float Lane(const FCourse& C, int32 I) { return (I%2?-1:1)*C.At(Prop(C,I)).Half*.67f; }

@@ -10,7 +10,7 @@ try {
   await p.goto(url); await p.waitForFunction(() => document.querySelector("#cover")?.classList.contains("click"), null, { timeout: 300000 });
   await p.mouse.click(750, 422); await wait(4000); await is("menu", true);
   await click(1100, 300); await wait(1200); await is("menu after a click beside it", true);
-  await click(205, 751); await wait(12000); await is("driving", false);
+  await click(1063, 716); await wait(12000); await is("driving", false);
   await p.mouse.move(700, 300, { steps: 5 }); await wait(400); await is("driving, mouse moved", true);
   await click(900, 400); await wait(3000); await is("driving after a click", false);
   await p.keyboard.press("p"); await wait(1200); await is("paused", true);

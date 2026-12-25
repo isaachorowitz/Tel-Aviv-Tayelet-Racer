@@ -36,7 +36,7 @@
     "ROOMS": "on",
     "FILE": "https://tayelet-files.ziplyne.agency/TayeletRacer-1.4.0.dmg",
     // The folder of the live browser version inside the bucket. Empty: /play leads back to the front page.
-    "PLAY": "1.4.0",
+    "PLAY": "1.4.1",
     // The Cloudflare Access application in front of /stats.
     "ACCESS_TEAM": "raspy-lab-798f.cloudflareaccess.com",
     "ACCESS_AUD": "865907463d1f54ccf173615cae014fe67ff06aa51815d7e122550cc5dfe635ca" // Public: the sign-in address shows it. gitleaks:allow

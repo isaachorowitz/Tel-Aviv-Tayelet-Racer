@@ -56,6 +56,7 @@ private:
         float Since = 0, Combo = 0, Cough = 0, Wet = 0, Was = 0, Ate = 0;
         int32 Had = 0, Streak = 0, Spill = 0; float NextSpill = 0;
         float Crunch = 0, Clamp = 0, Flock = 0, Drag = 0;
+        FVector From = FVector::ZeroVector; bool bFrom = false;   // where the kart was at the last picture
     };
 
     const TArray<TObjectPtr<AKart>>& All() const;
@@ -89,7 +90,7 @@ private:
     TArray<FBox> Boxes; TArray<FSlick> Slicks; TArray<FShot> Shots; TArray<FLob> Lobs; TArray<FHand> Hands; Race::FField Field; TMap<uint16, float> Mine; TArray<uint32> Spent; int32 SpentAt = 0;
     ARaceMode* Mode = nullptr; bool bOn = false, bTold = false; float Clock = 0; FRandomStream Dice{5}; uint16 Made = 0;
     int32 QuietSteps = 0, QuietEvents = 0;
-    FTally Tally[int32(EItem::Count)]; int32 Opened = 0, Eaten = 0, Turbos = 0, Washed = 0, Sent = 0, SentPeak = 0; TArray<float> SentAt;
+    FTally Tally[int32(EItem::Count)]; int32 Opened = 0, Kept = 0, Eaten = 0, Turbos = 0, Washed = 0, Sent = 0, SentPeak = 0; TArray<float> SentAt;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Pool;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Coolers;
     UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Poles;

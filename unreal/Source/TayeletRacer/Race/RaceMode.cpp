@@ -253,13 +253,15 @@ FVector ARaceMode::Ground(const FVector& P, FVector* N) const
 }
 void ARaceMode::Recover(AKart& K, const TCHAR* Why)
 {
-    const FCourse& C = Course(); const FSpot X = C.At(FMath::Max(K.Along - 1.f, 4.f));
+    const FCourse& C = Course(); float Back = FMath::Max(K.Along - 1.f, 4.f);
+    for (float Lip : Pads) if (Lip > 0 && Back > Lip - FRamp::Long - 2 && Back < Lip + 1) Back = Lip - FRamp::Long - 8;   // in front of a ramp, never inside one
+    const FSpot X = C.At(Back);
     float Closest = 99; for (const auto& O : Karts) if (O != &K) Closest = FMath::Min(Closest, float(FVector::Dist(O->Sim.Pose.P, K.Sim.Pose.P)));
     const FVector Nose = K.Sim.Pose.Q.GetForwardVector(); const FSpot Now = C.At(K.Along);
     UE_LOG(LogTemp, Display, TEXT("RACE_RECOVER %s at %.0f: %s (side %.1f of %.1f, nose %.0f deg, nearest kart %.1f m, hand %d, spin %.1f)"), Racers()[K.Racer].Id, K.Along, Why, K.Side, Now.Half, FMath::RadiansToDegrees(FMath::Atan2(FVector::DotProduct(Nose, Now.Right), FVector::DotProduct(Nose, Now.Dir))), Closest, int32(K.Input.Hand), K.Sim.SpinOut);
     // Pick the emptiest side so that nobody is dropped onto another kart.
     float Side = 0, Far = -1;
-    for (float T : {0.f, -1.8f, 1.8f}) { float Near = 99; for (const auto& O : Karts) if (O != &K) Near = FMath::Min(Near, float(FVector::Dist(O->Sim.Pose.P, X.P + X.Right * T))); if (Near > Far + .5f) { Far = Near; Side = T; } }
+    for (float T : {0.f, -1.8f, 1.8f}) { if (Bypass.Inside(Back, T)) continue; float Near = 99; for (const auto& O : Karts) if (O != &K) Near = FMath::Min(Near, float(FVector::Dist(O->Sim.Pose.P, X.P + X.Right * T))); if (Near > Far + .5f) { Far = Near; Side = T; } }
     K.Sim.Place(Ground(X.P + X.Right * Side), FMath::Atan2(X.Dir.Y, X.Dir.X)); K.Sim.V = X.Dir * 5.;
     Tourney.Drivers[Karts.IndexOfByKey(&K)].bLane=false;
     K.Stuck = K.Wrong = K.Off = K.Idle = 0; K.Gained = K.Along; K.Ghost = 2.2f; ++K.Resets;
@@ -270,7 +272,9 @@ void ARaceMode::Physics(float Dt)
     const FCourse& C = Course(); auto* W = GetWorld(); static const FCollisionQueryParams Q(TEXT("Kart"), true); const FCollisionObjectQueryParams Obj(TrackChannel);
     for (int32 At = 0; At < Karts.Num(); ++At)
     {
-        AKart& K = *Karts[At]; auto& S = K.Sim; FContact Hit[4];
+        AKart& K = *Karts[At]; auto& S = K.Sim; FContact Hit[4]; Climb(K, At, Dt);
+        const auto& Ramps = Tourney.Drivers[At]; const FSpot Here = C.At(K.Along);
+        auto Over = [&](float Along) { float H = Ramps.bLane ? Bypass.Height(Along) : 0; for (int32 J = 0; J < 2; ++J) if (Ramps.bPad[J]) H = FMath::Max(H, FRamp::Height(Along - Pads[J])); return H; };
         for (int32 I = 0; I < 4; ++I)
         {
             const FVector M = S.Pose.P + S.Pose.Q.RotateVector(S.Mount(I) + FVector(0, 0, .10)), Up = S.Pose.Q.GetUpVector();
@@ -280,10 +284,14 @@ void ARaceMode::Physics(float Dt)
             else
             {
                 const FSpot X = C.At(K.Along); const FVector Up2 = FVector::CrossProduct(X.Dir, X.Right).GetSafeNormal() * (FVector::CrossProduct(X.Dir, X.Right).Z < 0 ? -1. : 1.);
-                FVector Road=X.P;
-                if (Tourney.Drivers[At].bLane) Road.Z+=Bypass.Height(K.Along+float(FVector::DotProduct(M-X.P,X.Dir)));
-                const FVector G = M - Up2 * FVector::DotProduct(M - Road, Up2); const double Down = FVector::DotProduct(M - G, Up);
+                const FVector G = M - Up2 * FVector::DotProduct(M - X.P, Up2); const double Down = FVector::DotProduct(M - G, Up) - Over(K.Along + float(FVector::DotProduct(M - X.P, X.Dir)));
                 if (Down < .85 && Down > -.6) { Hit[I].bHit = true; Hit[I].Point = G; Hit[I].Normal = Up2; if (Setup.Course < 4) ++Soft; }
+            }
+            if (Hit[I].bHit)
+            {
+                // A ramp is road that stands higher and leans back, so the wheels climb it like any hill.
+                const float Along = K.Along + float(FVector::DotProduct(M - Here.P, Here.Dir)), Up1 = Over(Along);
+                if (Up1 > 0) { Hit[I].Point.Z += Up1; Hit[I].Normal = (Hit[I].Normal - Here.Dir * ((Up1 - Over(Along - .1f)) * 10.f)).GetSafeNormal(); }
             }
             Hit[I].Surface = C.Street(K.Along) ? ESurface::Asphalt : ESurface::Paving;
             if (S.SpinOut > 0) Hit[I].Surface = ESurface::Slick;
@@ -291,13 +299,47 @@ void ARaceMode::Physics(float Dt)
         const FVector From = S.Pose.P;
         FKartInput In = K.Input; if (Phase < EPhase::Race) { In.Brake = 0; In.Hand = true; In.Throttle = 0; In.Steer = 0; }
         S.Step(Dt * .5f, In, Hit); S.Step(Dt * .5f, In, Hit); S.Last.P = From;
-        float Side; K.Along = C.Along(S.Pose.P, K.Along, 26.f, Side); K.Side = Side;
+        float Side; const float Was = K.Along; K.Along = C.Along(S.Pose.P, K.Along, 26.f, Side); K.Side = Side; Launch(K, At, Was);
         Fence(K);
         if (K.bRemote && !S.Pose.P.ContainsNaN() && S.Pose.Q.IsNormalized()) { Net->Follow(K, At, RaceClock - Pile, Dt); continue; }
         if (S.Pose.P.ContainsNaN() || !S.Pose.Q.IsNormalized()) { S.Pose.P = C.At(K.Along).P; Recover(K, TEXT("bad state")); }
         else if (S.Pose.P.Z < C.At(K.Along).P.Z - 2.2) { ++Fall; Recover(K, TEXT("below the course")); }
     }
     Contacts(Dt);
+}
+float ARaceMode::Rise(float Along, float Side) const
+{
+    float H = Bypass.Inside(Along, Side) ? Bypass.Height(Along) : 0; for (float Lip : Pads) if (Lip > 0) H = FMath::Max(H, FRamp::Height(Along - Lip)); return H;
+}
+void ARaceMode::Climb(AKart& K, int32 I, float Dt)
+{
+    // Which ramps are under this kart. They hold it at any speed, and only a kart that came from the wrong end passes a jump ramp.
+    auto& B = Tourney.Drivers[I];
+    for (int32 J = 0; J < 2; ++J) if (Pads[J] <= 0 || K.Along > Pads[J] + 1.2f) B.bPad[J] = false; else if (K.Along < Pads[J] - FRamp::Long - 1.2f) B.bPad[J] = true;
+    if (Bypass.Start <= 0 || K.Along <= Bypass.Start || K.Along >= Bypass.End) { B.bLane = false; return; }
+    auto& S = K.Sim; const FSpot X = Course().At(K.Along); const float Off = K.Side - Bypass.Center;
+    const float Step = Bypass.Height(K.Along) - float(S.Pose.P.Z - X.P.Z - S.T.Centre);   // from the wheels up to the deck
+    if (FMath::Abs(Off) >= Bypass.Wide) B.bLane = false; else if (Step < .35f) B.bLane = true;
+    const float Deep = Bypass.Wide + .62f - FMath::Abs(Off); if (B.bLane || K.bRemote || Step < .35f || Deep <= 0) return;
+    // Beside the deck its edge is a wall. It moves a kart out smoothly, because the deck grows out of the road next to it.
+    const FVector N = X.Right * FMath::Sign(Off); S.Pose.P += N * FMath::Min(Deep, 5.f * Dt); const double Into = FVector::DotProduct(S.V, N); if (Into >= 0) return;
+    S.Impulse(-N * Into * 1.1 * S.T.Mass, S.Pose.P, 0); if (-Into > 1.2) { K.Bump = FMath::Max(K.Bump, float(-Into)); K.Knock(RaceClock); }
+}
+void ARaceMode::Launch(AKart& K, int32 I, float Was)
+{
+    // Over the lip. The ramp itself throws the kart, and this keeps every jump high enough to see and short enough to land.
+    auto& B = Tourney.Drivers[I]; auto& S = K.Sim; if (K.bRemote) return;
+    for (int32 J = 0; J < 2; ++J)
+    {
+        if (!B.bPad[J] || Was >= Pads[J] || K.Along < Pads[J] || B.bJump) continue;
+        const FSpot X = Course().At(Pads[J]); if (S.Pose.P.Z - X.P.Z > S.T.Centre + FRamp::High + .3) continue;   // flying over it already
+        const double V = FVector::DotProduct(S.V, X.Dir), Hill = V * X.Dir.Z / FMath::Max(X.Dir.Size2D(), .1);
+        if (V < 5) continue;
+        if (Course().Id == TEXT("jerusalem") && !J) S.V.Z = FMath::Clamp(S.V.Z, 4.8, 5.6);
+        else S.V.Z = Hill + FMath::Clamp(S.V.Z - Hill, FMath::Min(2.8, V * .2), 3.4);
+        const FVector Up = S.Pose.Q.GetUpVector(); S.W = Up * FVector::DotProduct(S.W, Up);   // level in the air, so it lands on its wheels
+        B.bJump = true; B.Air = B.High = 0; B.bTrick = false;
+    }
 }
 void ARaceMode::Fence(AKart& K)
 {
@@ -364,6 +406,14 @@ void ARaceMode::Think(AKart& K, float Dt)
             Want=(Other->Side>0 ? -Outside : Outside)-Here.Line;
             break;
         }
+    }
+    // The raised lane is solid: whoever is on it stays on it, and everyone else keeps beside it.
+    if (Bypass.Start > 0 && K.Along > Bypass.Start - 26 && K.Along < Bypass.End)
+    {
+        const float Out = Bypass.Wide + .95f;
+        if (Tourney.Drivers[Karts.IndexOfByKey(&K)].bLane) { Low = FMath::Max(Low, Bypass.Center - Bypass.Wide + .6f); High = FMath::Min(High, Bypass.Center + Bypass.Wide - .6f); }
+        else if (K.Side > Bypass.Center || Bypass.Center - Out < -Here.Half + .7f) Low = FMath::Max(Low, Bypass.Center + Out);
+        else High = FMath::Min(High, Bypass.Center - Out);
     }
     // Empty hands: go for a cooler, which also keeps those who want one from all ending up in the same lane.
     float Side; const bool Fetch = Setup.bBalagan && Balagan->CoolerAhead(K, Side); if (Fetch) Want = Side - C.At(FMath::Min(K.Along + 3.6f + V * .40f, C.Length - .1f)).Line;
@@ -565,17 +615,20 @@ void ARaceMode::ReadPad(float Dt)
 }
 void ARaceMode::Showroom(const AKart& K)
 {
-    // The open cars are bigger than the karts, and the whole car has to fit beside the text. The menu leaves the page free
-    // from 780 to 1266, the results from 880 to the right edge. Page is how much of the picture's width the 1920 page takes.
+    // The whole car has to fit beside the text, whatever its size. The menu says where on the page it has left room, the results
+    // leave it from 880 to the right edge. The view keeps its height, so only a window
+    // narrower than the page needs a wider lens: Page is by how much.
     int32 W = 1920, H = 1080; if (auto* PC = GetWorld()->GetFirstPlayerController()) PC->GetViewportSize(W, H);
-    const double Page = W > 0 ? FMath::Min(1., H * 1920. / (1080. * W)) : 1.;
-    const double Middle = bStaged ? 1360 : K.Racer == Cabinet::Solo ? 988 : 1018, Metre = bStaged ? 312 : 202, Away = bStaged ? 5.0 : 6.6;   // page units
+    const double Page = H > 0 ? FMath::Min(1., W * 1080. / (1920. * H)) : 1.;
+    const double Middle = bStaged ? 1360 : CarSpot.X + (K.Racer == Cabinet::Solo ? -30 : 0);
+    const double Metre = bStaged ? 312 : (K.Racer == 14 ? 192 : K.Racer >= 9 ? 205 : 248) * CarSpot.Z, Away = bStaged ? 5.0 : 6.6;   // page units; the minibus is the tallest
+    const double Down = bStaged ? 0 : (540 - CarSpot.Y) / Metre;   // a car above the middle of the page is one seen from lower down
     const double Half = 960. / (Metre * Page), Across2 = (Middle - 960.) / Metre;
     const FTransform T = K.GetActorTransform(); const FVector P = T.GetLocation() / 100.;
     const double A = FMath::DegreesToRadians(T.Rotator().Yaw + 26. + (bStaged ? 4. : 5.) * FMath::Sin(PhaseTime * .3f));
     const FVector D(FMath::Cos(A), FMath::Sin(A), 0), Right(-D.Y, D.X, 0);
-    CamAt = P + D * Away + Right * Across2 + FVector(0, 0, bStaged ? 1.55 : 1.75);
-    const FVector Look = P + Right * Across2 + FVector(0, 0, bStaged ? .80 : .90);
+    CamAt = P + D * Away + Right * Across2 + FVector(0, 0, (bStaged ? 1.55 : 1.75) - Down);
+    const FVector Look = P + Right * Across2 + FVector(0, 0, (bStaged ? .80 : K.Racer == 14 ? 1.0 : K.Racer >= 9 ? .85 : .50) - Down);
     Camera->SetActorLocationAndRotation(CamAt * 100., (Look - CamAt).Rotation());
     Camera->GetCameraComponent()->SetFieldOfView(FMath::RadiansToDegrees(2. * FMath::Atan(Half / Away)));
 }
@@ -589,7 +642,7 @@ void ARaceMode::Film(float Dt)
         // The chosen racer waits on the course with the town and the sea behind; the camera drifts around them.
         const FTransform T = K->GetActorTransform(); const FVector P = T.GetLocation() / 100.; const float A = FMath::DegreesToRadians(T.Rotator().Yaw + 24.f + (bTall ? 0.f : bStaged ? 5.f : 20.f) * FMath::Sin(PhaseTime * .16f)); const FVector D(FMath::Cos(A), FMath::Sin(A), 0), Right(-D.Y, D.X, 0);
         CamAt = P + D * (bTall ? 4.6 : (K->Racer>=9) ? 4.3 : bStaged ? 3.7 : 3.1) + FVector(0, 0, .95); const FVector Look = P + Right * (bTall ? 0. : bStaged ? .80 : .92) + FVector(0, 0, (K->Racer>=9) ? .95 : .60); Camera->SetActorLocationAndRotation(CamAt * 100., (Look - CamAt).Rotation()); Cam->SetFieldOfView(50); World3D->Pulse(0, 0);
-        if (Cabinet::Has(K->Racer) && !bTall) Showroom(*K);
+        if (!bTall && (!bStaged || Cabinet::Has(K->Racer))) Showroom(*K);
         return;
     }
 #if WITH_EDITOR
@@ -666,13 +719,16 @@ void ARaceMode::Tick(float Dt)
     }
     if (Slow > 0 && !bPaused && (Slow -= FApp::GetDeltaTime()) <= 0) UGameplayStatics::SetGlobalTimeDilation(this, 1);
     Rest(); Pace(); Counter::Step(FApp::GetDeltaTime(), Phase == EPhase::Menu ? TEXT("menu") : TEXT("race"));
+#if WITH_EDITOR
+    if (RidePictures()) return;
+#endif
     if (bTour) Tour();
     static FString Script; static const bool bScript = FParse::Value(FCommandLine::Get(), TEXT("RaceKeys="), Script); if (bScript) Play(Script);
     // -RaceWatch reports what a person at the keys or the pad is doing, with a picture every few seconds.
     static const bool bWatch = FParse::Param(FCommandLine::Get(), TEXT("RaceWatch")); static float Seen = 0, Look = 0;
     if (auto* K = bWatch ? Player() : nullptr)
     {
-        if ((Seen += FApp::GetDeltaTime()) > .2f) { Seen = 0; UE_LOG(LogTemp, Display, TEXT("RACE_WATCH phase=%d paused=%d view=%d t=%.1f s=%.0f side=%.2f v=%.1f item=%d rank=%d steer=%.2f nose=%.0f ms=%.1f game=%.1f draw=%.1f rhi=%.1f"), int32(Phase), int32(bPaused), int32(View), RaceClock, K->Along, K->Side, K->Sim.Forward(), int32(K->Item), K->Rank, K->Sim.SteerAngle, FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(FVector::DotProduct(K->Sim.Pose.Q.GetForwardVector(), FVector(Course().At(K->Along).Right)), -1., 1.))), FApp::GetDeltaTime() * 1000, FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GRHIThreadTime)); }
+        if ((Seen += FApp::GetDeltaTime()) > .2f) { Seen = 0; UE_LOG(LogTemp, Display, TEXT("RACE_WATCH phase=%d paused=%d view=%d t=%.1f s=%.0f side=%.2f v=%.1f up=%.2f item=%d rank=%d steer=%.2f nose=%.0f ms=%.1f game=%.1f draw=%.1f rhi=%.1f"), int32(Phase), int32(bPaused), int32(View), RaceClock, K->Along, K->Side, K->Sim.Forward(), float(K->Sim.Pose.P.Z - Course().At(K->Along).P.Z - K->Sim.T.Centre), int32(K->Item), K->Rank, K->Sim.SteerAngle, FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(FVector::DotProduct(K->Sim.Pose.Q.GetForwardVector(), FVector(Course().At(K->Along).Right)), -1., 1.))), FApp::GetDeltaTime() * 1000, FPlatformTime::ToMilliseconds(GGameThreadTime), FPlatformTime::ToMilliseconds(GRenderThreadTime), FPlatformTime::ToMilliseconds(GRHIThreadTime)); }
         if ((Look += FApp::GetDeltaTime()) > 3.f) { Look = 0; IFileManager::Get().MakeDirectory(*Folder, true); FScreenshotRequest::RequestScreenshot(Folder / FString::Printf(TEXT("watch_%05.1f.png"), FPlatformTime::Seconds() - GStartTime), true, false); }
     }
     if (!Turn(Dt)) return;
@@ -723,6 +779,7 @@ void ARaceMode::Tick(float Dt)
 #if WITH_EDITOR
 #include "AssetCompilingManager.h"
 #include "RaceReel.inl"
+#include "RidePictures.inl"
 #endif
 void ARaceMode::Views()
 {

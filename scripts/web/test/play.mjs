@@ -13,11 +13,11 @@ try{
   await shot("02-ready"); console.log((await p.innerText("#cover").catch(()=>"")).replace(/\s+/g," ").slice(0,300));
   await p.mouse.click(w/2,h/2); await wait(3500); await shot("03-menu");
   const at2=(x,y)=>p.mouse.click(x/1500*w,y/844*h);
-  if(steps.includes("sunset")){await at2(494,502);await wait(2500);await shot("04-sunset")}
-  if(steps.includes("mixed")){await at2(462,227);await wait(1500)} else if(steps.includes("boardwalk")){await at2(250,227);await wait(1500)}
-  if(steps.includes("racer")){await at2(404,350);await wait(1500);await shot("05-racer")}
+  if(steps.includes("sunset")){await at2(434,770);await wait(2500);await shot("04-sunset")}
+  if(steps.includes("mixed")){await at2(480,202);await wait(1500)} else if(steps.includes("boardwalk")){await at2(132,202);await wait(1500)}
+  if(steps.includes("racer")){await at2(317,445);await wait(1500);await shot("05-racer")}
   if(steps.includes("race")){
-    await at2(205,751); await wait(4000); await shot("06-grid"); await p.keyboard.down("w"); await wait(9000); await shot("07-drive"); await hold("d",350); await wait(1500); await hold("a",350); await p.keyboard.press("e"); await wait(400); await shot("08-item"); await p.keyboard.press("c"); await wait(900); await shot("09-camera"); await p.keyboard.press("h"); await p.keyboard.up("w");}
+    await at2(1063,716); await wait(4000); await shot("06-grid"); await p.keyboard.down("w"); await wait(9000); await shot("07-drive"); await hold("d",350); await wait(1500); await hold("a",350); await p.keyboard.press("e"); await wait(400); await shot("08-item"); await p.keyboard.press("c"); await wait(900); await shot("09-camera"); await p.keyboard.press("h"); await p.keyboard.up("w");}
   if(steps.includes("pause")){await p.keyboard.press("p"); await wait(900); await shot("10-pause")}
   console.log("audio",await p.evaluate(()=>JSON.stringify({lock:!!document.pointerLockElement,iso:crossOriginIsolated})));
 }catch(e){console.log("FAILED",String(e).slice(0,400));await shot("99-failed")}

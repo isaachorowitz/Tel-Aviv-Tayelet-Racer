@@ -111,8 +111,8 @@ int32 SRaceHud::Beside(int32 X, int32 Y) const
 }
 void SRaceHud::TurnRoom(int32 By)
 {
-    if (Screen() != Lobby) return; const int32 N = Racers().Num(); if (Row == 8) { Ask(EAsk::Racer, (Mode->Setup.Racer + By + N) % N); return; } if (Row < 4 || Row > 7 || (Row == 6 && Dusk()) || Room().bPublic || !Room().bHost()) return;
-    FRaceSetup S = Mode->Setup; if (Row == 4) S.Course = (S.Course + By + Mode->Courses.Num()) % Mode->Courses.Num(); if (Row == 5) S.bBalagan = !S.bBalagan; if (Row == 6) S.bSunset = !S.bSunset; if (Row == 7) S.Level = (S.Level + By + 3) % 3; Ask(EAsk::Rules, 0, {}, &S);
+    if (Screen() != Lobby) return; if (Row < 5 || Row > 7 || (Row == 6 && Dusk()) || Room().bPublic || !Room().bHost()) return;
+    FRaceSetup S = Mode->Setup; if (Row == 5) S.bBalagan = !S.bBalagan; if (Row == 6) S.bSunset = !S.bSunset; if (Row == 7) S.Level = (S.Level + By + 3) % 3; Ask(EAsk::Rules, 0, {}, &S);
 }
 void SRaceHud::ActRoom(int32 K, int32 R, int32 C)
 {
@@ -136,8 +136,8 @@ void SRaceHud::ActRoom(int32 K, int32 R, int32 C)
     if (R == 0) { if (bHost && !H.bRaceOn) Ask(EAsk::Go); else if (!bHost) Ask(EAsk::Ready, !(Me && Me->bReady)); } if (R == 1) { Home(); return; }
     if (R == 2) { if (!Fake) Page::Share(TEXT("Race me on the Tel Aviv tayelet"), Mode->Net->InviteLink()); Copied = 2.5f; }
     if (R == 3) { if (bTyping) Name(true); else { Typed = Clean(Fake ? Fake->Mine : Mode->Net->MyName()).Left(12); bTyping = true; Focus(true); } }
-    if (R == 8) { if (C >= 0) Ask(EAsk::Racer, C); else TurnRoom(1); }
-    if (R >= 4 && R <= 7 && bHost) { if (C < 0) { TurnRoom(1); return; } FRaceSetup S = Mode->Setup; if (R == 4) S.Course = C; if (R == 5) S.bBalagan = C == 0; if (R == 6) S.bSunset = C == 1; if (R == 7) S.Level = C; Ask(EAsk::Rules, 0, {}, &S); }
+    if (R == 8) { if (C >= 0) Ask(EAsk::Racer, C); else Row = 0; }
+    if (R >= 4 && R <= 7 && bHost) { if (C < 0) { if (R == 4) Row = 0; else TurnRoom(1); return; } FRaceSetup S = Mode->Setup; if (R == 4) S.Course = C; if (R == 5) S.bBalagan = C == 0; if (R == 6) S.bSunset = C == 1; if (R == 7) S.Level = C; Ask(EAsk::Rules, 0, {}, &S); }
 }
 void SRaceHud::TickRoom(float Dt, int32 S)
 {
@@ -233,10 +233,14 @@ void SRaceHud::LobbyPage(FPage& P) const
     }
     // The rules: the host's to change, everyone else's to see change.
     const TCHAR* Label[] = {TEXT("Course"), TEXT("Mode"), TEXT("Light"), TEXT("Rivals")}; const FString Now[] = {CourseTitle(S.Course), ModeName[S.bBalagan ? 0 : 1], LightName[S.bSunset ? 1 : 0], LevelName[FMath::Clamp(S.Level, 0, 2)]}; const int32 On[] = {S.Course, S.bBalagan ? 0 : 1, S.bSunset ? 1 : 0, S.Level};
-    const TArray<FString> All[] = {CourseTitles(), {ModeName[0], ModeName[1]}, {LightName[0], LightName[1]}, {LevelName[0], LevelName[1], LevelName[2]}};
+    const TArray<FString> All[] = {{}, {ModeName[0], ModeName[1]}, {LightName[0], LightName[1]}, {LevelName[0], LevelName[1], LevelName[2]}};
     for (int32 I = 0; I < 4; ++I)
     {
-        if (bHost) { const float Y = 634 + I * 60; if (I == 2 && Dusk()) { NoLight(P, X, Y, 530, 50, 23); continue; } P.Text(Label[I], X, Y, 24, Row == 4 + I ? Sun : Fade(Sand, .72f), false); Choices(P, X + 150, Y, 530, 50, 23, 4 + I, All[I], On[I]); continue; }
+        if (bHost)
+        {
+            if (!I) continue; const float Y = 600 + I * 66; P.Text(Label[I], X, Y, 24, Row == 4 + I ? Sun : Fade(Sand, I == 2 && Dusk() ? .5f : .85f), false);
+            if (I == 2) Light(P, X + 150, Y, 530, 54, 23, 6); else Choices(P, X + 150, Y, 530, 54, 23, 4 + I, All[I], On[I]); continue;
+        }
         const float A = X + I % 2 * (W + 12), Y = 652 + I / 2 * 92; if (I == 2 && Dusk()) { ++P.L; P.Text(Label[I], A, Y - 18, 22, Fade(Sand, .4f), false); P.Text(TEXT("Always Dusk"), A, Y + 16, 32, Fade(Sand, .5f)); --P.L; continue; } if (Changed[I] > 0) P.Box(A - 14, Y - 38, W + 14, 80, Fade(Sun, .30f * Changed[I]), 20); ++P.L; P.Text(Label[I], A, Y - 18, 22, Fade(Sand, .72f), false); P.Fit(Now[I], A, Y + 16, 32, W - 16, FMath::Lerp(Sand, Sun, Changed[I])); --P.L;
     }
     const bool bSet = Me && Me->bReady, bStarting = Link() == EOnline::Racing;
@@ -250,7 +254,8 @@ void SRaceHud::LobbyPage(FPage& P) const
     else if (const FSeat* B = R.Seats.FindByPredicate([&R](const FSeat& Q) { return Q.Seat == R.Host; })) Said = {TEXT("Waiting for "), Known(B->Name, B->Racer), TEXT(" to start")};
     P.Parts(Said, X + 4, 1008, 25, Fade(Sand, .85f));
     // This player's own corner, under the kart: the name and the face.
-    const int32 N = Racers().Num(); constexpr int Cols=11; const float Fw=56, Pw=Cols*(Fw+10)-10+48, L=1824-Pw, T=1020-2*(Fw+10)-104; P.Box(L, T - 8, Pw, 1020 - T + 8, Fade(Ink, .84f), 34); ++P.L;
+    const int32 N = Racers().Num(); constexpr float L = 900, Pw = 924, T = 592; if (bHost) { P.Box(L, 20, Pw, 290, Fade(Ink, .84f), 34); ++P.L; P.Text(TEXT("Course"), L + 26, 52, 24, Row == 4 ? Sun : Fade(Sand, .85f)); Tracks(P, L + 24, 74, Pw - 48, 102, 4); --P.L; }
+    P.Box(L, T, Pw, 436, Fade(Ink, .84f), 34); ++P.L; Drivers(P, L + 24, T + 84, Pw - 48, 8);
     if (R.bPublic) { const auto& Q = Racers()[FMath::Clamp(S.Racer, 0, N - 1)]; P.Text(Q.Name, L + 26, T + 36, 38, Sand); P.Text(Q.Hebrew, L + Pw - 26, T + 36, 32, Sun, true, 1); }
     else
     {
@@ -259,11 +264,7 @@ void SRaceHud::LobbyPage(FPage& P) const
         // A Hebrew name grows to the left, so the cursor waits at its left end.
         if (bTyping && FMath::Frac(Since * 1.2f) < .6f) P.Box(A + 22 + (Mine.IsEmpty() || !FromLeft(Mine) ? -5 : Tw + 3), T + 18, 3, 36, Coral, 1); P.Text(bTyping ? FString::Printf(TEXT("%d of 12"), Typed.Len()) : FString(TEXT("Change")), A + Wd - 22, T + 36, 22, bTyping ? Fade(Ink, .6f) : Sun, !bTyping, 1); --P.L; Zone(P, A, T + 6, Wd, 60, 3);
     }
-    for (int32 I = 0; I < N; ++I)
-    {
-        const float A = L + 24 + I%Cols * (Fw + 10), B = T + 84 + I/Cols * (Fw+10); const bool b = S.Racer == I; P.Box(A, B, Fw, Fw, b ? Sand : Fade(Racers()[I].Paint * .55f + Deep * .45f, .95f), 18); if (b) P.Ring(A - 4, B - 4, Fw + 8, Fw + 8, Row == 8 ? Sun : Coral, 21, 5); ++P.L; if (const auto* Q = Portrait(I); !Q) DrawRide(P,I,A+Fw/2,B+Fw/2,Fw-4,1); else P.Image(Q, A + 4, B + 3, Fw - 8, Fw - 3); --P.L; Zone(P, A, B, Fw + 10, Fw, 8, I);
-    }
-    if (!Why().IsEmpty()) Pill(P, 1824, 48, Why(), Coral); else if (R.bRaceOn) Pill(P, 1824, 48, TEXT("They're racing now. You're in the next one."), Sun);
+    const float Py = bHost ? 322 : 48; if (!Why().IsEmpty()) Pill(P, 1824, Py, Why(), Coral); else if (R.bRaceOn) Pill(P, 1824, Py, TEXT("They're racing now. You're in the next one."), Sun);
 }
 
 void SRaceHud::Pretend(float Dt)

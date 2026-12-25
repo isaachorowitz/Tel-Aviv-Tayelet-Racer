@@ -48,14 +48,14 @@ let code = 1;
 try {
   const query = home.includes("?") ? "&" : "?", strangers = !!process.env.MATCH, host = await open("host", false, strangers ? home : home + query + "room=new"); let guest, first;
   if (strangers) {
-    guest = await open("guest", true, home); await wait(5000); await host.shot("menu"); await host.click(436, 869); await until("a public race", () => host.start); await host.shot("alone"); first = drive(host); await until("the race to be on", () => host.at?.t > 12);
-    await guest.click(436, 869); await until("a place in it", () => guest.start && host.grid, 30); if (guest.start.race !== host.start.race || guest.room.code !== host.room.code || host.grid.grid[guest.kart]?.seat !== guest.room.you) throw new Error("not in the same race");
+    guest = await open("guest", true, home); await wait(5000); await host.shot("menu"); await host.click(1528, 830); await until("a public race", () => host.start); await host.shot("alone"); first = drive(host); await until("the race to be on", () => host.at?.t > 12);
+    await guest.click(1528, 830); await until("a place in it", () => guest.start && host.grid, 30); if (guest.start.race !== host.start.race || guest.room.code !== host.room.code || host.grid.grid[guest.kart]?.seat !== guest.room.you) throw new Error("not in the same race");
     await until("its own kart", () => guest.at?.t > 0, 30); console.log(at(), "the guest drives kart", guest.kart, "from", guest.at.t.toFixed(1), "s"); await wait(2500); await guest.shot("entered"); await host.shot("joined");
   } else {
    await until("a room", () => host.room); const number = host.room.code; console.log(at(), "room", number);
-  guest = await open("guest", true, home); await wait(5000); await guest.shot("menu"); await guest.click(610, 843); await wait(1800); await guest.shot("friends");
+  guest = await open("guest", true, home); await wait(5000); await guest.shot("menu"); await guest.click(1695, 916); await wait(1800); await guest.shot("friends");
   for (const d of number) { await guest.press([`Digit${d}`, "&é\"'(§è!ç"[d - 1], 0]); await wait(160); } await until("the guest", () => guest.room?.players.length === 2, 60); await wait(1500);
-  if (places > 0) { await host.click(96 + 150 + 530 / 4 * (places + .5), 634); await until("the course", () => host.room.setup.course === places, 20); }
+  if (places > 0) { await host.click(1010 + places % 5 * 178, 120 + Math.floor(places / 5) * 114); await until("the course", () => host.room.setup.course === places, 20); }
   await guest.click(346, 920); await until("ready", () => host.room.players.some((q) => q.ready), 20); await wait(1500); await host.shot("lobby"); await guest.shot("lobby");
   await host.click(346, 920); await until("the start", () => host.start && guest.start, 60);
   }

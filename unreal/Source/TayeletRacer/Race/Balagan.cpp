@@ -94,7 +94,7 @@ void ABalagan::Set(ARaceMode* InMode, bool b)
     }
     for (auto& S : Slicks) Give(S.C); for (auto& S : Shots) Give(S.C); for (auto& P : Pool) P->SetVisibility(false); Slicks.Reset(); Shots.Reset(); Lobs.Reset(); Boxes.Reset(); Hands.Reset(); Spent.Reset(); SpentAt = 0; Post.Reset(); Odd.Reset(); SentAt.Reset(); Mine.Reset();
     QuietSteps = QuietEvents = 0;
-    for (auto& T : Tally) T = FTally(); Opened = Eaten = Turbos = Washed = Sent = SentPeak = Heards = Wrong = 0; FarShot = FarTime = StateAt = 0;
+    for (auto& T : Tally) T = FTally(); Opened = Kept = Eaten = Turbos = Washed = Sent = SentPeak = Heards = Wrong = 0; FarShot = FarTime = StateAt = 0;
     for (auto& C : Coolers) C->SetVisibility(false); for (auto& C : Poles) C->SetVisibility(false); for (auto& C : Bubbles) C->SetVisibility(false); if (Loose) { Loose->SetVisibility(bOn); Golden->SetVisibility(bOn); }
     if (Echo) { Echo->Destroy(); Echo = nullptr; }
     if (!bOn) return;
@@ -102,13 +102,14 @@ void ABalagan::Set(ARaceMode* InMode, bool b)
     static int32 Before = 0; if (int32 From; !bEcho && !Mode->Net->Online() && FParse::Value(FCommandLine::Get(), TEXT("RaceSeed="), From)) Seed = From + Before++;
     Dice.Initialize(Seed * 16 + Mode->PlayerAt);   // everyone in a room has the same seed and should still draw different things
     const FCourse& C = Mode->Course(); int32 N = 0; Field.Lay(C, Seed);
+    for (auto& B : Field.Beans) B.P.Z += Mode->Rise(B.Along, B.Side);   // on the ramp or the raised lane, never inside it
     Field.Showers.RemoveAll([&](const FShower& S) { return Quiet(C, S.Along); });
     Hands.SetNum(Mode->Karts.Num());
     // As many across as the road has room for, from as near one fence as a driver goes to as near the other, and one fewer in the gaps of a second row for whoever comes too late for the first.
     // The small extra keeps two machines from rounding a full row differently.
     for (float First = 130; First < C.Length - 90; First += RowGap) for (int32 Row = 0; Row < 2; ++Row) for (int32 J = 0, Num = 1 - Row + FMath::Max(1, int32((2 * (C.At(First).Half - .85f) + .05f) / Berth)); J < Num; ++J)
     {
-        const float A = First + Row * RowStep; if (Quiet(C, A)) continue; const FSpot X = C.At(A); FBox B; B.Along = A; B.Side = (J - (Num - 1) * .5f) * Berth; B.P = X.P + X.Right * B.Side + FVector(0, 0, .75);
+        const float A = First + Row * RowStep; if (Quiet(C, A)) continue; const FSpot X = C.At(A); FBox B; B.Along = A; B.Side = (J - (Num - 1) * .5f) * Berth; B.P = X.P + X.Right * B.Side + FVector(0, 0, .75 + Mode->Rise(A, B.Side));
         if (!bEcho) { if (!Coolers.IsValidIndex(N)) { Coolers.Add(Part(Cooler)); Coolers.Last()->SetCullDistance(16000); } B.C = Coolers[N++]; B.C->SetVisibility(true); B.C->SetWorldLocation(B.P * 100.); B.C->SetWorldScale3D(FVector(1.3)); } Boxes.Add(B);
     }
     if (bEcho) { for (int32 I = 0; I < Mode->Karts.Num(); ++I) { auto* K = GetWorld()->SpawnActor<AKart>(); K->SetActorHiddenInGame(true); Doubles.Add(K); } return; }
@@ -332,7 +333,7 @@ void ABalagan::Spawn(const FEvent& E, float Late)
     else if (Lies(I))
     {
         FSlick S{I, E.Id, E.Kart, E.A, 0, (I == EItem::Hummus ? 75.f : I == EItem::Amba ? 14.f : I == EItem::Pipe ? 7.f : 9.f) - Late, R.FRand() * 6.28f}; if (S.Life <= 0 || Spent.Contains(Key(E.Id, 0))) return;
-        const FSpot X = C.At(S.Along); S.Side = FMath::Clamp(E.B, -X.Half + .9f, X.Half - .9f); S.P = X.P + X.Right * S.Side; S.Age = Late; S.C = Take(I); const FVector Up = FVector::CrossProduct(X.Dir, X.Right).GetSafeNormal();
+        const FSpot X = C.At(S.Along); S.Side = FMath::Clamp(E.B, -X.Half + .9f, X.Half - .9f); S.P = X.P + X.Right * S.Side + FVector(0, 0, Mode->Rise(S.Along, S.Side)); S.Age = Late; S.C = Take(I); const FVector Up = FVector::CrossProduct(X.Dir, X.Right).GetSafeNormal();
         if (S.C) { S.C->SetWorldLocationAndRotation((S.P + FVector(0, 0, .004)) * 100., FRotationMatrix::MakeFromXZ(X.Dir, Up.Z < 0 ? -Up : Up).ToQuat() * FQuat(FVector::UpVector, S.Turn)); S.C->SetWorldScale3D(FVector(.05)); }
         // Too much on the road at once: the oldest of its kind goes.
         int32 Same = 0, Oldest = -1; for (int32 J = 0; J < Slicks.Num(); ++J) if (Slicks[J].Kind == I) { ++Same; if (Oldest < 0) Oldest = J; } if (Same > (I == EItem::Hummus ? 22 : 34)) { Give(Slicks[Oldest].C); Slicks.RemoveAt(Oldest); } Slicks.Add(S);
@@ -544,21 +545,25 @@ void ABalagan::Gather(const FEvent& E, float Late)
 }
 void ABalagan::Pick(AKart& K, int32 I, float Dt)
 {
+    // The whole way since the last picture counts, or a slow computer would jump over things. A kart put back on the road has not driven there.
+    const FVector To(K.Sim.Pose.P.X, K.Sim.Pose.P.Y, 0); FVector From = Hands[I].bFrom ? Hands[I].From : To; if (FVector::DistSquared(From, To) > 64) From = To; Hands[I].From = To; Hands[I].bFrom = true;
+    auto Touches = [&](const FVector& P, double Reach) { return FMath::PointDistToSegmentSquared(FVector(P.X, P.Y, 0), From, To) <= Reach * Reach; };
     if (K.bDone || Quiet(Mode->Course(), K.Along)) { Flush(I); return; }
     auto& H = Hands[I]; if (H.Mask && (H.Since += Dt) > .3f) Flush(I); H.Combo = FMath::Max(0.f, H.Combo - Dt); if (H.Combo <= 0) H.Streak = 0;
     for (int32 J = 0; J < Boxes.Num(); ++J)
     {
-        auto& B = Boxes[J]; if (B.Back > 0 || FMath::Abs(K.Along - B.Along) > 6 || FVector::DistSquared2D(K.Sim.Pose.P, B.P) > FMath::Square(1.12)) continue;
-        if (K.Item >= 0) continue;   // a computer driver with full hands leaves it for the others
+        auto& B = Boxes[J]; if (B.Back > 0 || FMath::Abs(K.Along - B.Along) > 10 || !Touches(B.P, K.bPlayer ? 1.3 : 1.12)) continue;   // for a person, wherever the kart and the cooler are seen to touch
+        if (K.Item >= 0 && !K.bPlayer) continue;   // a computer driver with full hands leaves it for the others
+        if (K.Item >= 0 && K.ItemRoll <= 0) { ++Kept; Mode->Say(TEXT("ידיים מלאות"), TEXT("Use your item first"), 1.f, FLinearColor(.72f, .76f, .82f)); }   // it still bursts: driving through one always does something
         if (K.Item < 0) { K.Item = int32(Roll(K)); K.ItemRoll = K.bPlayer ? .58f : .3f; K.UseIn = Dice.FRandRange(3.f, 7.f); }
         FEvent E; E.Kind = FEvent::Box; E.Kart = uint8(I); E.Id = uint16(J); Send(E); Open(E, 0);
     }
     for (int32 J = 0; J < Field.Runs.Num(); ++J)
     {
-        const auto& R = Field.Runs[J]; if (K.Along < R.From - 2 || K.Along > R.To + 2) continue;
+        const auto& R = Field.Runs[J]; if (K.Along < R.From - 2 || K.Along > R.To + 10) continue;
         for (int32 N = 0; N < R.Num; ++N)
         {
-            auto& B = Field.Beans[R.First + N]; if (B.Back > 0 || Quiet(Mode->Course(), B.Along) || FVector::DistSquared2D(K.Sim.Pose.P, B.P) > 1.) continue;
+            auto& B = Field.Beans[R.First + N]; if (B.Back > 0 || Quiet(Mode->Course(), B.Along) || !Touches(B.P, 1)) continue;
             if (H.Mask && H.Run != J) Flush(I); if (!H.Mask) { H.Run = J; H.Since = 0; } H.Mask |= 1 << N; B.Back = BeanRest; ++Eaten; K.Beans = FMath::Min(10, K.Beans + (B.bGold ? 3 : 1)); H.Combo = 1.6f; ++H.Streak;
             Mode->Effects->Bits(EBit::Chickpea, B.P, K.Sim.V * .8, B.bGold ? 9 : 4, 2.6f, .7f, float(B.P.Z) - .4f); if (B.bGold) Mode->Effects->Bits(EBit::Spark, B.P, K.Sim.V * .8, 10, 3.f); else Mode->Effects->Puff(B.P, K.Sim.V * .8, .16f, .3f, FLinearColor(1.f, .80f, .42f), .5f);
             // Each one in a row sounds a step higher up a major scale.
@@ -892,6 +897,6 @@ void ABalagan::Report()
         }
     }
     FString Taken; for (const auto& K : Mode->Karts) Taken += FString::Printf(TEXT(" %s=%d"), Racers()[K->Racer].Id, K->Taken);
-    UE_LOG(LogTemp, Display, TEXT("RACE_FIELD coolers=%d chickpeas=%d turbos=%d showers=%d messages=%d busiest_second=%d hits taken:%s"), Opened, Eaten, Turbos, Washed, Sent, SentPeak, *Taken);
+    UE_LOG(LogTemp, Display, TEXT("RACE_FIELD coolers=%d full_hands=%d chickpeas=%d turbos=%d showers=%d messages=%d busiest_second=%d hits taken:%s"), Opened, Kept, Eaten, Turbos, Washed, Sent, SentPeak, *Taken);
     if (Echo) UE_LOG(LogTemp, Display, TEXT("RACE_ECHO %s heard=%d of %d wrong=%d shots_apart=%.2fm coolers_apart=%.3fs"), Echo->Wrong ? TEXT("FAILED") : TEXT("OK"), Echo->Heards, Sent, Echo->Wrong, Echo->FarShot, Echo->FarTime);
 }

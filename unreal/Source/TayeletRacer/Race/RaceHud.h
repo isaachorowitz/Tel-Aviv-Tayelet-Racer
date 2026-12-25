@@ -48,12 +48,19 @@ private:
     void Zone(const FPage& P, float X, float Y, float W, float H, int32 R, int32 C = -1) const;
     void Button(FPage& P, float X, float Y, float W, float H, int32 R, const FString& T, float Px, const FLinearColor& Fill, const FLinearColor& Ink) const;
     void Choices(FPage& P, float X, float Y, float W, float H, float Px, int32 R, const TArray<FString>& Names, int32 On) const;
+    /** Every course and every racer at once, each a picture to pick. The same two on the main menu and in a room. */
+    static constexpr int32 TrackCols = 5, DriverCols = 8;
+    void Tracks(FPage& P, float X, float Y, float W, float H, int32 R) const;
+    void Drivers(FPage& P, float X, float Y, float W, int32 R) const;
+    /** One step with keys or a pad inside whichever of the two has the focus. False at its edge. */
+    bool Pace(int32 H, int32 V);
+    const FSlateBrush* Photo(const FString& Name, float Rad) const;
     void Face(FPage& P, float X, float Y, float D, int32 Racer, float A = 1, bool bPerson = false) const;
     void Toggle(FPage& P, float X, float Y, float W, float H, bool bOn, const FLinearColor& Off) const;
     void Pill(FPage& P, float Right, float Y, const FString& T, const FLinearColor& Dot, float A = 1) const;
     /** A course where the light is always the same, so there is none to choose. */
-    bool Dusk() const; void NoLight(FPage& P, float X, float Y, float W, float H, float Px) const;
-    FString CourseTitle(int32 I) const; TArray<FString> CourseTitles() const;
+    bool Dusk() const; void NoLight(FPage& P, float X, float Y, float W, float H, float Px) const; void Light(FPage& P, float X, float Y, float W, float H, float Px, int32 R) const;
+    FString CourseTitle(int32 I) const;
     // The race.
     void Roadside(FPage& P) const;
     void Tags(FPage& P) const; void Schug(FPage& P) const; void Ticket(FPage& P) const;
@@ -67,7 +74,8 @@ private:
     void FriendsPage(FPage& P) const; void LobbyPage(FPage& P) const; void JoiningPage(FPage& P) const; void TroublePage(FPage& P) const; void Backdrop(FPage& P, float W) const;
     /** The pretend room behind -RaceFakeRoom, and the walk through every screen behind -RaceFakeTour. */
     struct FFake; TSharedPtr<FFake> Fake; void Pretend(float Dt); void Walk();
-    ARaceMode* Mode = nullptr; int32 Row = 0, Was = -1; uint64 Read = 0; float Since = 0, Tapped = 0, Saved = 0, CardAt = 0; bool bCard = false, bStick = false; int32 LastRank = 0; float RankPop = 0; FString Beach; float ZoneAt = 0;
+    ARaceMode* Mode = nullptr; int32 OverRow = -1, Over = -1;   // the picture under the pointer
+    int32 Row = 0, Was = -1; uint64 Read = 0; float Since = 0, Tapped = 0, Saved = 0, CardAt = 0; bool bCard = false, bStick = false; int32 LastRank = 0; float RankPop = 0; FString Beach; float ZoneAt = 0;
     FString NoteBig, NoteSmall; float NoteLeft = 0; FVector2D MouseWas = FVector2D::ZeroVector; float MouseLeft = 0;
     int32 LastBeans = 0; float BeanPop = 0, SchugLong = 0, SchugAge = 0, TicketAge = 0, Poor = 0;
     bool bFriends = false, bTyping = false, bSat = false, bAgain = false, bPasting = false; FString Code, Typed, Last, Hint; EAsk Asked = EAsk::Leave; float Copied = 0; int32 Told[4] = {-1, -1, -1, -1}; float Changed[4] = {};

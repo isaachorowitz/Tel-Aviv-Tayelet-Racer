@@ -39,9 +39,9 @@ int32 SRaceHud::Screen() const
 }
 int32 SRaceHud::Rows() const { const int32 S = Screen(); return S == Paused ? 7 : S == Table ? (Online() ? 3 : 5) : 1; }
 bool SRaceHud::Dusk() const { return Mode->Courses.IsValidIndex(Mode->Setup.Course) && Mode->Courses[Mode->Setup.Course].Id == TEXT("uman"); }
-void SRaceHud::NoLight(FPage& P, float X, float Y, float W, float H, float Px) const { P.Text(TEXT("Light"), X, Y, 24, Fade(Sand, .4f), false); P.Box(X + 150, Y - H / 2, W, H, Fade(Deep, .4f), H / 2); ++P.L; P.Text(TEXT("Always Dusk"), X + 150 + W / 2, Y, Px, Fade(Sand, .5f), true, .5f); --P.L; }
+void SRaceHud::NoLight(FPage& P, float X, float Y, float W, float H, float Px) const { P.Box(X, Y - H / 2, W, H, Fade(Deep, .6f), H / 2); ++P.L; P.Text(TEXT("Always Dusk"), X + W / 2, Y, Px, Fade(Sand, .5f), true, .5f); --P.L; }
+void SRaceHud::Light(FPage& P, float X, float Y, float W, float H, float Px, int32 R) const { if (Dusk()) NoLight(P, X, Y, W, H, Px); else Choices(P, X, Y, W, H, Px, R, {LightName[0], LightName[1]}, Mode->Setup.bSunset ? 1 : 0); }
 FString SRaceHud::CourseTitle(int32 I) const { return I < UE_ARRAY_COUNT(CourseName) ? FString(CourseName[I]) : Mode->Courses.IsValidIndex(I) ? Mode->Courses[I].Title : FString(); }
-TArray<FString> SRaceHud::CourseTitles() const { TArray<FString> T; for (int32 I = 0; I < Mode->Courses.Num(); ++I) T.Add(CourseTitle(I)); return T; }
 void SRaceHud::Refresh() { FRaceSetup S = Mode->Setup; Mode->Preview(S); }
 void SRaceHud::Turn(int32 By)
 {
@@ -76,7 +76,7 @@ void SRaceHud::Act(int32 R, int32 C)
         }
         if (R==10) { Mode->BeginCup(); return; }
         if (R==11) { bGarage=true; Row=0; Hot.Reset(); return; }
-        if (R == 5) { Ask(EAsk::Quick); return; } if (R == 6) { Mode->Begin(S); return; } if (R == 7) { bFriends = true; Code.Reset(); Hint.Reset(); return; } if (R == 8) { FPlatformMisc::RequestExit(false); return; } if (C < 0) { Turn(1); return; }
+        if (R == 5) { Ask(EAsk::Quick); return; } if (R == 6) { Mode->Begin(S); return; } if (R == 7) { bFriends = true; Code.Reset(); Hint.Reset(); return; } if (R == 8) { FPlatformMisc::RequestExit(false); return; } if (C < 0) { if (R == 0 || R == 2) Row = 5; else Turn(1); return; }   // picked with keys: on to the start
         const bool Look = (R == 0 && S.Course != C) || (R == 2 && S.Racer != C) || (R == 3 && S.bSunset != (C == 1));
         if (R == 0) S.Course = C; if (R == 1) S.bBalagan = C == 0; if (R == 2) S.Racer = C; if (R == 3) S.bSunset = C == 1; if (R == 4) S.Level = C; if (Look) Refresh();
     }
@@ -103,6 +103,9 @@ void SRaceHud::Tick(const FGeometry& Geo, const double Now, const float Dt)
     }
     NoteLeft = FMath::Max(0.f, NoteLeft - Dt);
     const int32 S = Screen(); if (S != Was) { if (S == Table) bAgain = false; Was = S; Since = 0; Row = First(S); Hot.Reset(); }
+    // The free part of each page is where the car stands: its middle, and how big.
+    const bool bHosting = S == Lobby && !Room().bPublic && Room().bHost();
+    Mode->CarSpot = S == MainMenu ? (bGarage ? FVector(983, 560, .72) : FVector(1528, 408, 1)) : S == Lobby ? (bHosting ? FVector(1362, 452, .68) : FVector(1362, 330, 1.05)) : FVector(1400, 560, 1.15);
     TickRoom(Dt, S); if (!Mode || Screen() != S) return;
     SetVisibility(S && S != Picture ? EVisibility::Visible : EVisibility::HitTestInvisible);
     auto* PC = Mode->GetWorld()->GetFirstPlayerController(); if (!PC) return; // While driving, the pointer is there for a moment whenever the mouse is moved, so that nobody has to look for it.
@@ -181,6 +184,7 @@ void SRaceHud::Tick(const FGeometry& Geo, const double Now, const float Dt)
     if (!S || Since < .12f) return;
     const float Y = PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftY), X = PC->GetInputAnalogKeyState(EKeys::Gamepad_LeftX); const bool Push = FMath::Max(FMath::Abs(X), FMath::Abs(Y)) > .6f, First = Push && !bStick; bStick = Push;
     const int32 V = (Hit({EKeys::Down, EKeys::S, EKeys::Gamepad_DPad_Down}) || (First && Y < -.6f)) - (Hit({EKeys::Up, EKeys::W, EKeys::Z, EKeys::Gamepad_DPad_Up}) || (First && Y > .6f)), H = (Hit({EKeys::Right, EKeys::D, EKeys::Gamepad_DPad_Right}) || (First && X > .6f)) - (Hit({EKeys::Left, EKeys::A, EKeys::Q, EKeys::Gamepad_DPad_Left}) || (First && X < -.6f));
+    if (V || H) OverRow = Over = -1;
     if (V || H) UE_LOG(LogTemp, Display, TEXT("RACE_MENU screen=%d row=%d down=%d right=%d"), S, Row, V, H);
     if (S == MainMenu)
     {
@@ -190,10 +194,22 @@ void SRaceHud::Tick(const FGeometry& Geo, const double Now, const float Dt)
             if (Hit({EKeys::Enter,EKeys::SpaceBar,EKeys::Gamepad_FaceButton_Bottom})) Act(Row,-1);
             return;
         }
-        // Two rows of buttons under the choices: Race Online, then the ones beside each other. Row 9, the switch, lies above them.
-        const int32 N = PLATFORM_WASM ? 2 : 3; if (V) { static const int32 Down[] = {0, 1, 2, 3, 4, 9, 5, 6, 10, 11}; int32 At = 0; while (At < 9 && Down[At] != Row) ++At; do At = (At + V + 10) % 10; while (Down[At] == 3 && Dusk()); Row = Down[At]; Mode->Audio->Flat(TEXT("Tick"), .5f); } if (H) { if (Row >= 6 && Row < 9) { Row = 6 + (Row - 6 + H + N) % N; Mode->Audio->Flat(TEXT("Tick"), .5f); } else Turn(H); }
+        // The choices down the left, the buttons down the right. Inside the pictures every direction moves by one; off their right edge lie the buttons.
+        if (!(H || V) || Pace(H, H ? 0 : V)) {}
+        else if (V) { static const int32 Down[] = {0, 2, 1, 3, 4, 9, 5, 6, 10}; const int32 Is = Row == 7 ? 6 : Row == 11 || Row == 8 ? 10 : Row; int32 At = 0; while (At < 8 && Down[At] != Is) ++At; do At = (At + V + 9) % 9; while (Down[At] == 3 && Dusk()); Row = Down[At]; Mode->Audio->Flat(TEXT("Tick"), .5f); }
+        else if (Row == 1 || Row == 3 || Row == 4 || Row == 9) Turn(H);
+        else
+        {
+            const int32 Is = Row; if (Row == 0 || Row == 2) { if (H > 0) Row = 5; }
+            else if (Row == 5) { if (H < 0) Row = 2; }
+            else if (Row == 6 || Row == 7) Row = H > 0 ? 7 : Row == 7 ? 6 : 2;
+            else if (Row == 10) Row = H > 0 ? 11 : 2;
+            else if (Row == 11) Row = H < 0 ? 10 : PLATFORM_WASM ? 11 : 8;
+            else if (Row == 8 && H < 0) Row = 11;
+            if (Row != Is) Mode->Audio->Flat(TEXT("Tick"), .5f);
+        }
     }
-    else if (S >= Friends) { if (V || H) { if (H && S == Lobby && Row >= 4 && Row <= 8) Turn(H); else { Row = Beside(H, V); Mode->Audio->Flat(TEXT("Tick"), .5f); } } }
+    else if (S >= Friends) { if (V || H) { if (S == Lobby && Pace(H, H ? 0 : V)) {} else if (H && S == Lobby && Row >= 5 && Row <= 7) Turn(H); else { Row = Beside(H, V); Mode->Audio->Flat(TEXT("Tick"), .5f); } } }
     else
     {
     if (V && S == Paused) { static const int32 Down[] = {0, 1, 2, 3, 6, 5, 4}; int32 At = 0; while (At < 6 && Down[At] != Row) ++At; do At = (At + V + 7) % 7; while (Down[At] == 1 && Online()); Row = Down[At]; Mode->Audio->Flat(TEXT("Tick"), .5f); } else if (V) { Row = (Row + V + Rows()) % Rows(); Mode->Audio->Flat(TEXT("Tick"), .5f); } if (H) { if (S == Table) { Row = (Row + H + Rows()) % Rows(); Mode->Audio->Flat(TEXT("Tick"), .5f); } else Turn(H); }
@@ -204,7 +220,7 @@ FReply SRaceHud::OnMouseButtonDown(const FGeometry& Geo, const FPointerEvent& E)
 {
     const FVector2D P = Geo.AbsoluteToLocal(E.GetScreenSpacePosition()); for (int32 I = Hot.Num() - 1; I >= 0; --I) if (Hot[I].R.ContainsPoint(P)) { const auto H = Hot[I]; if (Mode) { if (bTyping && H.Row != 3) Name(true); Act(H.Row, H.Choice); } return FReply::Handled(); } if (bTyping) Name(true); return Screen() ? FReply::Handled() : FReply::Unhandled();
 }
-FReply SRaceHud::OnMouseMove(const FGeometry& Geo, const FPointerEvent& E) { if (E.GetCursorDelta().IsNearlyZero()) return FReply::Unhandled(); const FVector2D P = Geo.AbsoluteToLocal(E.GetScreenSpacePosition()); for (const auto& H : Hot) if (H.R.ContainsPoint(P) && !bTyping) { Row = H.Row; break; } return FReply::Unhandled(); }
+FReply SRaceHud::OnMouseMove(const FGeometry& Geo, const FPointerEvent& E) { if (E.GetCursorDelta().IsNearlyZero()) return FReply::Unhandled(); const FVector2D P = Geo.AbsoluteToLocal(E.GetScreenSpacePosition()); OverRow = Over = -1; for (const auto& H : Hot) if (H.R.ContainsPoint(P) && !bTyping) { Row = OverRow = H.Row; Over = H.Choice; break; } return FReply::Unhandled(); }
 
 int32 SRaceHud::OnPaint(const FPaintArgs& Args, const FGeometry& Geo, const FSlateRect& Cull, FSlateWindowElementList& Out, int32 Layer, const FWidgetStyle& Style, bool bEnabled) const
 {
@@ -229,22 +245,55 @@ void SRaceHud::Button(FPage& P, float X, float Y, float W, float H, int32 R, con
 }
 void SRaceHud::Choices(FPage& P, float X, float Y, float W, float H, float Px, int32 R, const TArray<FString>& Names, int32 On) const
 {
-    if (Names.Num()>4 && Names.IsValidIndex(On))
-    {
-        const float Top=Y-H/2;
-        P.Box(X,Top,W,H,Fade(Deep,.94f),H/2);
-        if (Row==R) P.Ring(X,Top,W,H,Sun,H/2,3);
-        ++P.L;
-        P.Text(TEXT("<"),X+32,Y,Px,Sun,true,.5f);
-        P.Fit(Names[On],X+W/2,Y,Px,W-116,Sand,true,.5f);
-        P.Text(TEXT(">"),X+W-32,Y,Px,Sun,true,.5f);
-        for (int32 I : {0,1}) Zone(P,X+I*W/2,Top,W/2,H,R,(On+Names.Num()+I*2-1)%Names.Num());
-        --P.L; return;
-    }
     // Each choice gets the room its label needs, and the spare width is shared out. A long row of long names gets smaller letters.
     P.Box(X, Y - H / 2, W, H, Fade(Deep, .85f), H / 2); if (Row == R) P.Ring(X, Y - H / 2, W, H, Sun, H / 2, 3); ++P.L; float Sum = 0; for (const FString& N : Names) Sum += P.Wide(N, Px, true); const float Least = W - Names.Num() * 30; if (Sum > Least) { Px *= Least / Sum; Sum = Least; }
     const float Spare = (W - Sum) / Names.Num(); float A = X;
     for (int32 I = 0; I < Names.Num(); ++I) { const float B = P.Wide(Names[I], Px, true) + Spare; if (I == On) P.Box(A + 5, Y - H / 2 + 5, B - 10, H - 10, Sand, H / 2 - 5); Zone(P, A, Y - H / 2, B, H, R, I); ++P.L; P.Text(Names[I], A + B * .5f, Y, Px, I == On ? Ink : Sand, true, .5f); --P.L; A += B; } --P.L;
+}
+const FSlateBrush* SRaceHud::Photo(const FString& Name, float Rad) const
+{
+    // A picture with round corners. One is kept for each size it is drawn at.
+    const FString Key = FString::Printf(TEXT("%s@%d"), *Name, FMath::RoundToInt(Rad)); if (auto* F = Pics.Find(Key)) return F->Get();
+    TSharedPtr<FSlateBrush> B; if (const auto* Flat = Pic(Name)) { B = MakeShared<FSlateRoundedBoxBrush>(FLinearColor::White, Rad, Flat->GetImageSize()); B->SetResourceObject(Flat->GetResourceObject()); }
+    // The faces were taken with air around them: closer in, down to the edge of the hats and hair.
+    if (B && Name.StartsWith(TEXT("Face_"))) B->SetUVRegion(FBox2f(FVector2f(.15f, .13f), FVector2f(.85f, .83f)));
+    Pics.Add(Key, B); return B.Get();
+}
+void SRaceHud::Tracks(FPage& P, float X, float Y, float W, float H, int32 R) const
+{
+    constexpr float Gap = 12; const float Tw = (W - Gap * (TrackCols - 1)) / TrackCols, Name = H * .3f;
+    for (int32 I = 0; I < Mode->Courses.Num(); ++I)
+    {
+        const float A = X + I % TrackCols * (Tw + Gap), B = Y + I / TrackCols * (H + Gap); const bool On = Mode->Setup.Course == I;
+        P.Box(A, B, Tw, H, On ? Sand : Fade(Deep, .95f), 18); if (On) P.Ring(A - 4, B - 4, Tw + 8, H + 8, Row == R && OverRow != R ? Sun : Coral, 21, 5); else if (OverRow == R && Over == I) P.Ring(A - 3, B - 3, Tw + 6, H + 6, Sand, 20, 4);
+        ++P.L; P.Image(Photo(TEXT("Course_") + Mode->Courses[I].Id, 13 * P.S), A + 5, B + 5, Tw - 10, H - Name - 5);
+        // The one long title is said short here, where its neighbor is Jerusalem itself.
+        const FString Title = Mode->Courses[I].Id == TEXT("intercity") ? FString(TEXT("To Jerusalem")) : CourseTitle(I);
+        P.Fit(Title, A + Tw / 2, B + H - Name / 2 - 1, 22, Tw - 16, On ? Ink : Sand, true, .5f); --P.L; Zone(P, A, B, Tw + Gap, H + Gap, R, I);
+    }
+}
+void SRaceHud::Drivers(FPage& P, float X, float Y, float W, int32 R) const
+{
+    constexpr float Gap = 10; const float D = (W - Gap * (DriverCols - 1)) / DriverCols, Rad = D * .17f;
+    for (int32 I = 0; I < Racers().Num(); ++I)
+    {
+        const float A = X + I % DriverCols * (D + Gap), B = Y + I / DriverCols * (D + Gap); const bool On = Mode->Setup.Racer == I;
+        P.Box(A, B, D, D, On ? Sand : Fade(Racers()[I].Paint * .55f + Deep * .45f, .95f), Rad); if (On) P.Ring(A - 4, B - 4, D + 8, D + 8, Row == R && OverRow != R ? Sun : Coral, Rad + 3, 5); else if (OverRow == R && Over == I) P.Ring(A - 3, B - 3, D + 6, D + 6, Sand, Rad + 2, 4);
+        ++P.L; const FString Name = Portrait(I) ? FString(TEXT("Face_")) + Racers()[I].Id : FString::Printf(TEXT("Ride_%d"), I);
+        if (const auto* Q = Photo(Name, (Rad - 4) * P.S)) P.Image(Q, A + 5, B + 5, D - 10, D - 10); else DrawRide(P, I, A + D / 2, B + D / 2, D * .8f, 1); --P.L; Zone(P, A, B, D + Gap, D + Gap, R, I);
+    }
+}
+bool SRaceHud::Pace(int32 Side, int32 Down)
+{
+    const int32 K = Screen(); const bool bTrack = Row == (K == MainMenu ? 0 : 4), bDriver = Row == (K == MainMenu ? 2 : 8); if (!bTrack && !bDriver) return false;
+    const int32 N = bTrack ? Mode->Courses.Num() : Racers().Num(), Cols = bTrack ? TrackCols : DriverCols, Now = bTrack ? Mode->Setup.Course : Mode->Setup.Racer; int32 To = Now;
+    if (Side) { To += Side; if (To < 0 || To >= N || To / Cols != Now / Cols) return false; }
+    else { if (Down < 0 && Now < Cols) return false; if (Down > 0 && Now / Cols == (N - 1) / Cols) return false; To = FMath::Min(To + Down * Cols, N - 1); }
+    Mode->Audio->Flat(TEXT("Tick"), .5f);
+    if (K == MainMenu) { (bTrack ? Mode->Setup.Course : Mode->Setup.Racer) = To; Refresh(); }
+    else if (bDriver) Ask(EAsk::Racer, To);
+    else { FRaceSetup S = Mode->Setup; S.Course = To; Ask(EAsk::Rules, 0, {}, &S); }
+    return true;
 }
 void SRaceHud::Toggle(FPage& P, float X, float Y, float W, float H, bool bOn, const FLinearColor& Off) const
 {
@@ -293,49 +342,42 @@ void SRaceHud::Garage(FPage& P) const
 void SRaceHud::Menu(FPage& P) const
 {
     const auto& S = Mode->Setup; const float T = Since, In = FMath::Clamp(T * 3, 0.f, 1.f);
-    Backdrop(P, 1180); { FPage Q = P; Q.O.X = 0; if (const float W = Mode->GetWorld()->GetTimeSeconds(); W < 1.9f) { const FLinearColor C = Fade(Ink, FMath::Clamp((1.9f - W) * 2, 0.f, 1.f)); Q.Sweep(0, P.Size.X / P.S * 1.02f, C, C); } } ++P.L; const float X = 96;
-    Logo(P, X, 158, 92); P.Wave(X, 224, 680, Since, In);
-    float Y = 290; auto Label = [&](const TCHAR* L, int32 R) { P.Text(L, X, Y, 24, Row == R ? Sun : Fade(Sand, .72f), false); };
-    Label(TEXT("Course"), 0); Choices(P, X + 150, Y, 530, 56, 25, 0, CourseTitles(), S.Course); Y += 64; Label(TEXT("Mode"), 1); Choices(P, X + 150, Y, 530, 56, 25, 1, {ModeName[0], ModeName[1]}, S.bBalagan ? 0 : 1); Y += 40;
-    // Two rows leave the action buttons and the counter clear.
-    const int32 N = Racers().Num(); constexpr int32 Cols=11; const float W = 39; const int32 Lines = (N + Cols - 1) / Cols; Y += W / 2; Label(TEXT("Racer"), 2); Y -= W / 2;
-    for (int32 I = 0; I < N; ++I)
-    {
-        const float A = X + 150 + I % Cols * (W + 10), B = Y + I / Cols * (W + 10); const bool On = S.Racer == I; P.Box(A, B, W, W, On ? Sand : Fade(Racers()[I].Paint * .55f + Deep * .45f, .95f), 18); if (On) P.Ring(A - 4, B - 4, W + 8, W + 8, Row == 2 ? Sun : Coral, 21, 5);
-        ++P.L; if (const auto* Q = Portrait(I); !Q) DrawRide(P,I,A+W/2,B+W/2,W-4,1); else P.Image(Q, A + 4, B + 3, W - 8, W - 3); --P.L; Zone(P, A, B, W + 10, W + 10, 2, I);
-    }
-    Y += Lines * (W + 10) + 32; if (Dusk()) NoLight(P, X, Y, 530, 56, 25); else { Label(TEXT("Light"), 3); Choices(P, X + 150, Y, 530, 56, 25, 3, {LightName[0], LightName[1]}, S.bSunset); } Y += 64; Label(TEXT("Rivals"), 4); Choices(P, X + 150, Y, 530, 56, 25, 4, {LevelName[0], LevelName[1], LevelName[2]}, S.Level); Y += 72;
-    P.Text(TEXT("Cool and Quiet"), X, Y - 14, 24, Row == 9 ? Sun : Sand, true); P.Text(TEXT("Less heat, simpler picture"), X, Y + 15, 22, Fade(Sand, .72f), false);
-    Toggle(P, X + 584, Y - 25, 96, 50, Mode->Cool(), Fade(Deep, .85f)); if (Row == 9) P.Ring(X + 579, Y - 30, 106, 60, Sun, 30, 4); Zone(P, X, Y - 32, 680, 64, 9); Y += 48;
+    { FPage Q = P; Q.O.X = 0; const float Edge = 1000 + P.O.X / P.S; Q.Sweep(0, Edge, Fade(Ink, .93f), Fade(Ink, .82f)); Q.Sweep(Edge, 460, Fade(Ink, .82f), Fade(Ink, 0)); if (const float W = Mode->GetWorld()->GetTimeSeconds(); W < 1.9f) { const FLinearColor C = Fade(Ink, FMath::Clamp((1.9f - W) * 2, 0.f, 1.f)); Q.Sweep(0, P.Size.X / P.S * 1.02f, C, C); } } ++P.L;
+    // Everything to choose is on the left, all of it in sight. Who was chosen and the way to the start are on the right.
+    const float X = 64, Wide = 1100; Logo(P, X, 86, 60); P.Wave(X, 128, P.Wide(TEXT("Tayelet Racer"), 60, true) - 4, T, In);
+    auto Label = [&](const TCHAR* L, float A, float B, int32 R) { P.Text(L, A, B, 24, Row == R ? Sun : Fade(Sand, .85f), true); };
+    Label(TEXT("Course"), X, 176, 0); Tracks(P, X, 196, Wide, 124, 0);
+    Label(TEXT("Racer"), X, 486, 2); Drivers(P, X, 506, Wide, 2);
+    { const float Y = 942, C = 986, H = 52;
+      Label(TEXT("Mode"), X, Y, 1); Choices(P, X, C, 312, H, 23, 1, {ModeName[0], ModeName[1]}, S.bBalagan ? 0 : 1);
+      if (Dusk()) P.Text(TEXT("Light"), X + 334, Y, 24, Fade(Sand, .5f), true); else Label(TEXT("Light"), X + 334, Y, 3); Light(P, X + 334, C, 216, H, 23, 3);
+      Label(TEXT("Rivals"), X + 572, Y, 4); Choices(P, X + 572, C, 290, H, 23, 4, {LevelName[0], LevelName[1], LevelName[2]}, S.Level);
+      Label(TEXT("Cool and Quiet"), X + 884, Y, 9); Toggle(P, X + 884, C - 25, 96, 50, Mode->Cool(), Fade(Deep, .95f)); if (Row == 9) P.Ring(X + 879, C - 30, 106, 60, Sun, 30, 4); P.Text(TEXT("Less heat"), X + 994, C, 22, Fade(Sand, .85f), false); Zone(P, X + 884, C - 32, 216, 64, 9); }
     // With whoever is online, alone, or with friends.
-    Button(P, X, Y, 680, 84, 5, TEXT("Race Online"), 42, Coral, Dark); Y += 98; const float Bw = PLATFORM_WASM ? 332 : 276;
-    Button(P, X, Y, Bw, 76, 6, Mode->Soon ? TEXT("Loading Track") : TEXT("Race Solo"), 34, Sun, Dark); Button(P, X + Bw + 16, Y, Bw, 76, 7, TEXT("Race Friends"), 34, Lagoon, Ink); if (!PLATFORM_WASM) Button(P, X + 584, Y, 96, 76, 8, TEXT("Quit"), 24, Fade(Deep, .85f), Sand);
-    Button(P,X,Y+89,332,68,10,TEXT("Grand Prix"),31,Deep,Sand);
-    Button(P,X+348,Y+89,332,68,11,TEXT("Garage & Club"),31,Deep,Sand);
+    const float Bx = 1200, Bw = 656, Half = (Bw - 12) / 2;
+    Button(P, Bx, 790, Bw, 80, 5, TEXT("Race Online"), 42, Coral, Dark);
+    Button(P, Bx, 882, Half, 68, 6, Mode->Soon ? TEXT("Loading Track") : TEXT("Race Solo"), 32, Sun, Dark); Button(P, Bx + Half + 12, 882, Half, 68, 7, TEXT("Race Friends"), 32, Lagoon, Ink);
+    if (PLATFORM_WASM) { Button(P, Bx, 962, Half, 60, 10, TEXT("Grand Prix"), 27, Deep, Sand); Button(P, Bx + Half + 12, 962, Half, 60, 11, TEXT("Garage & Club"), 27, Deep, Sand); }
+    else { Button(P, Bx, 962, 232, 60, 10, TEXT("Grand Prix"), 27, Deep, Sand); Button(P, Bx + 244, 962, 276, 60, 11, TEXT("Garage & Club"), 27, Deep, Sand); Button(P, Bx + 532, 962, 124, 60, 8, TEXT("Quit"), 27, Deep, Sand); }
     const auto& Book = Mode->Passport;
     const int32 Day = FPassport::Day(), Best = Book.Record(S.Course, S.bBalagan);
-    if (!Mode->ClubStatus.IsEmpty() && Mode->ClubCourse<0) {
-        P.Fit(Mode->ClubStatus,1270,540,26,594,Lagoon,true,0,3);
-    }
-    if (Mode->ClubCourse==S.Course && Mode->bClubItems==S.bBalagan) {
-        P.Box(1270,506,594,68,Fade(Ink,.9f),26); ++P.L;
-        P.Fit(Mode->ClubOffice.IsEmpty()?TEXT("Friend challenge   •   Race Solo"):TEXT("Tournament   •   Race Solo"),1300,540,28,534,Lagoon);
-    }
-    P.Box(1270, 590, 594, 152, Fade(Ink,.87f), 28); ++P.L;
+    if (Mode->ClubCourse==S.Course && Mode->bClubItems==S.bBalagan) P.Fit(Mode->ClubOffice.IsEmpty()?TEXT("Friend challenge   •   Race Solo"):TEXT("Tournament   •   Race Solo"),X+Wide,104,26,600,Lagoon,true,1);
+    else if (!Mode->ClubStatus.IsEmpty() && Mode->ClubCourse<0) P.Fit(Mode->ClubStatus,X+Wide,104,26,600,Lagoon,true,1);
+    P.Box(Bx, 40, Bw, 128, Fade(Ink,.87f), 28); ++P.L;
     FString Mission=FString::Printf(TEXT("%s   %s"), Book.LastDay == Day ? TEXT("Stamp Earned") : TEXT("Finish Today"), *CourseTitle(FPassport::Daily(Day)));
     if (const auto* Partner=Series::Find(FPassport::Daily(Day),Day,0); Partner && Partner->Daily)
         Mission+=FString(TEXT("   •   "))+Partner->Partner;
-    P.Fit(Mission, 1300, 632, 32, 534, Sun);
-    P.Fit(FString::Printf(TEXT("%d %s    %d %s    %s"), Book.Stamps, Book.Stamps == 1 ? TEXT("stamp") : TEXT("stamps"), Book.Wins, Book.Wins == 1 ? TEXT("win") : TEXT("wins"), Best ? *(FString(TEXT("Best ")) + Clock(Best * .001f)) : TEXT("Set a best time")), 1300, 688, 26, 534, Sand);
+    P.Fit(Mission, Bx + 28, 80, 31, Bw - 56, Sun);
+    P.Fit(FString::Printf(TEXT("%d %s    %d %s    %s"), Book.Stamps, Book.Stamps == 1 ? TEXT("stamp") : TEXT("stamps"), Book.Wins, Book.Wins == 1 ? TEXT("win") : TEXT("wins"), Best ? *(FString(TEXT("Best ")) + Clock(Best * .001f)) : TEXT("Set a best time")), Bx + 28, 130, 25, Bw - 56, Sand);
     --P.L;
-    // Who and where, beside the kart.
-    const auto& R = Racers()[S.Racer]; const auto& C = Mode->Course(); const float Rx = 1824; const FString Said = Cabinet::Has(S.Racer) ? FString(R.Line) : FString::Printf(TEXT("\u201C%s\u201D"), R.Line);
-    { const float Wd = FMath::Max(P.Wide(R.Name, 62, true), P.Wide(Said, 28, false)) + 80; P.Box(Rx + 40 - Wd, 764, Wd, 250, Fade(Ink, .80f), 34); ++P.L; }
-    P.Text(R.Name, Rx, 862, 62, Sand, true, 1); P.Text(R.Hebrew, Rx, 802, 34, Sun, true, 1); P.Text(Said, Rx, 922, 28, Sand, false, 1);
+    // Who and where, under the car.
+    const auto& R = Racers()[S.Racer]; const auto& C = Mode->Course(); const FString Said = Cabinet::Has(S.Racer) ? FString(R.Line) : FString::Printf(TEXT("\u201C%s\u201D"), R.Line);
+    P.Box(Bx, 622, Bw, 152, Fade(Ink, .86f), 28); ++P.L; const float Heb = P.Wide(R.Hebrew, 31, true);
+    P.Fit(R.Name, Bx + 28, 664, 46, Bw - 80 - Heb, Sand); P.Text(R.Hebrew, Bx + Bw - 28, 664, 31, Sun, true, 1); P.Fit(Said, Bx + 28, 710, 25, Bw - 56, Sand, false);
     FString Where=FString::Printf(TEXT("%s   %.1f km"), *CourseTitle(S.Course), C.Length / 1000);
     if (const auto* Partner=Series::Find(S.Course,Day,0))
         Where+=FString(Partner->RaceNight?TEXT("   •   Race night with "):TEXT("   •   "))+Partner->Partner;
-    P.Fit(Where, Rx, 974, 26, 540, Fade(Sand, .8f), true, 1);
+    P.Fit(Where, Bx + 28, 746, 24, Bw - 56, Fade(Sand, .85f)); --P.L;
 }
 void SRaceHud::Race(FPage& P) const
 {
@@ -353,7 +395,7 @@ void SRaceHud::Race(FPage& P) const
         const bool Ramp=Mode->Tourney.Drivers[Mode->PlayerAt].bJump;
         FString Tip;
         if (Mode->Phase==EPhase::Count) Tip=TEXT("Accelerate just before GO for a boost");
-        else if (Ramp || (K->Along>FFestival::Pad(C,0)-62 && K->Along<FFestival::Pad(C,0)))
+        else if (Ramp || (K->Along>Mode->Pads[0]-62 && K->Along<Mode->Pads[0]))
             Tip=Mode->bTouch ? TEXT("Hold Drift in the air for a trick") : bPad ? TEXT("Hold B in the air for a trick") : TEXT("Hold Space in the air for a trick");
         else if (Path.Start>0 && K->Along>Path.Start-55 && K->Along<Path.Start)
             Tip=Path.Center<0 ? TEXT("Take the mint lane on the left for a boost") : TEXT("Take the mint lane on the right for a boost");
