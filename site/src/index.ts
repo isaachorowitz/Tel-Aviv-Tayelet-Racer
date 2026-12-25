@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import stats from "./stats.html";
+import { front, home, phone } from "./device";
 import { play } from "./play";
 import { invite } from "./invite";
 import { lobby, rooms } from "./rooms";
@@ -81,8 +82,13 @@ export default {
     if (path === "/download") return download(request, env, ctx);
     if (path === "/api/rooms" || path.startsWith("/api/rooms/")) return rooms(request, env, path);
     if (path === "/r" || path.startsWith("/r/")) return invite(request, env, path);
+    // A phone opening the full game gets the page that sends it to a computer, with the same link.
+    if ((path === "/play" || path === "/play/index.html") && phone(request)) return front(request, env);
     if (path === "/play" || path.startsWith("/play/")) return play(request, env);
     if (path === "/stats" || path.startsWith("/stats/")) return figures(request, env, path);
+    if (path === "/" || path === "/index.html") return front(request, env);
+    if (path === "/quick" || path === "/quick/index.html") return phone(request) ? env.ASSETS.fetch(request) : home(request);
+    if (path === "/phone" || path === "/phone/index.html") return home(request);
     if (path.startsWith("/api")) return json({ error: "Not found" }, { status: 404 });
     return env.ASSETS.fetch(request);
   },

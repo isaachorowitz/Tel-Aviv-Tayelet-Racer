@@ -54,35 +54,6 @@ test("independent fingers, shared buttons, quick taps and one-shot actions", () 
   assert.equal(read(), 256 | 1 | 16);
 });
 
-test("capability controls entry and sharing keeps the invitation on the landing page", async () => {
-  const source = readFileSync(new URL("../../../site/public/app.js", import.meta.url), "utf8");
-  for (const capable of [true, false]) {
-    const { document, matchMedia } = browser();
-    const play = new Element(), join = new Element(), needs = new Element(), watch = new Element();
-    let share, shared;
-    join.href = "/play/?room=12345";
-    needs.before = node => { share = node; };
-    needs.replaceChildren = node => { needs.children = [node]; };
-    play.querySelector = selector => selector === ".needs" ? needs : join;
-    watch.querySelector = () => new Element();
-    document.documentElement.dataset.room = "12345";
-    document.querySelectorAll = selector => selector === ".way.play" ? [play] : [];
-    document.getElementById = id => id === "watch" ? watch : new Element();
-    document.hidden = true; // No player-count request.
-    const navigator = { gpu: capable ? { requestAdapter: () => {} } : undefined, share: async ({ url }) => { shared = url; } };
-    runInNewContext(source, { document, matchMedia, navigator, setInterval: () => {} });
-    if (capable) {
-      assert.equal(join.href, "/play/?room=12345");
-      assert.ok(share);
-    } else {
-      assert.equal(join.href, "/r/12345");
-      assert.match(needs.firstChild.textContent, /WebGPU/);
-    }
-    (share || join).fire("click");
-    assert.equal(shared, "https://tayelet.ziplyne.agency/r/12345");
-  }
-});
-
 test("two thumbs can drift and reverse steering without dropping the throttle", () => {
   const { read, press, key, document } = drive();
   press("gas", 1); press("left", 2);

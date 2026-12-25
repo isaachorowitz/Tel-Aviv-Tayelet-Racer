@@ -5,7 +5,6 @@ const key = "tayelet.quick.v1",
   nativeIOS = window.webkit?.messageHandlers?.quick,
   android = window.QuickAndroid;
 const webRoot = "https://tayelet.ziplyne.agency";
-if (!nativeIOS && !android) for (const link of document.links) link.setAttribute("href", link.pathname);
 const text = (id, value) => {
   if ($(id).textContent !== value) $(id).textContent = value;
 };
@@ -189,7 +188,7 @@ $("help").onclick = () => {
   );
   add("p", "Tap Drift in midair over Jerusalem’s rooftops. Land clear of the rails for a boost.");
   add("p", "Stars earn XP. Every 100 XP adds a level. Gold kart trim unlocks at levels 2 and 3.");
-  add("p", "Quick Race records stay on this device.");
+  add("p", "Demo records stay on this phone.");
 };
 function start() {
   enableSound();
@@ -200,6 +199,7 @@ function start() {
   hud();
 }
 $("start").onclick = start;
+$("computer").onclick = () => toComputer($("computer").querySelector("span"));
 function pause() {
   if (mode !== "race") return;
   dialog(
@@ -254,15 +254,20 @@ window.quickLink = (query) => {
   } else applyLink(query);
 };
 async function share() {
-  const message =
+  await sendOut(
+    $("share"),
     "I finished " +
-    ordinal(r.place) +
-    " in " +
-    format(r.time) +
-    " on " +
-    r.route.title +
-    " in Tayelet Racer. Try my Quick Race!";
-  const url = webRoot + "/quick/?course=" + r.course + "&ride=" + r.ride;
+      ordinal(r.place) +
+      " in " +
+      format(r.time) +
+      " on " +
+      r.route.title +
+      " in the Tayelet Racer phone demo. Beat my time!",
+    webRoot + "/quick/?course=" + r.course + "&ride=" + r.ride,
+  );
+}
+const toComputer = (button) => sendOut(button, "Play the full Tayelet Racer on a computer.", webRoot + "/");
+async function sendOut(button, message, url) {
   if (nativeIOS) {
     nativeIOS.postMessage({ type: "share", data: message + " " + url });
     return;
@@ -277,15 +282,15 @@ async function share() {
       return;
     }
     await navigator.clipboard.writeText(message + " " + url);
-    text("share", "Link Copied");
+    button.textContent = "Link Copied";
   } catch (e) {
-    if (e.name !== "AbortError" && mode === "finish") {
-      const field = add("input", "");
+    if (e.name !== "AbortError") {
+      const field = document.createElement("input");
       field.readOnly = true;
       field.value = url;
       field.setAttribute("aria-label", "Race link");
+      (button.closest("button") || button).replaceWith(field);
       field.select();
-      $("share").hidden = true;
     }
   }
 }
@@ -300,6 +305,9 @@ function finish() {
   add("b", (result.record ? "Personal best · " : "") + "+" + result.xp + " XP");
   add("p", countLabel(r.stars, "star") + " · " + countLabel(r.drifts, "drift") + " · Level " + (level() + 1));
   if (temporary) add("p", "Storage unavailable. Progress lasts for this session.");
+  add("p", "This is just a demo. The full game is on your computer.");
+  const computer = add("button", "Send to My Computer");
+  computer.onclick = () => toComputer(computer);
   const shareButton = add("button", "Share Race");
   shareButton.id = "share";
   shareButton.onclick = share;

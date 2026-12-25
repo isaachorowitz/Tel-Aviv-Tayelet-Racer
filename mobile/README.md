@@ -1,6 +1,6 @@
 # Tayelet Racer Quick Race
 
-Both apps package the game in `site/public/quick/` at build time. The race, settings, controller input, audio, records and guest XP work without a server. The two online links open the system browser. The native hosts send a random installation ID and menu or race state to the game counter over HTTPS while the game is in use. The response supplies aggregate all-time and online totals. The Android Internet permission supports this fixed endpoint. The packaged WebView still serves local assets only. A network failure leaves the race playable. Share uses the system sheet.
+Both apps package the game in `site/public/quick/` at build time. The race, settings, controller input, audio, records and guest XP work without a server. “Send the full game to my computer” opens the share sheet. The native hosts send a random installation ID and menu or race state to the game counter over HTTPS while the game is in use. The response supplies aggregate all-time and online totals. The Android Internet permission supports this fixed endpoint. The packaged WebView still serves local assets only. A network failure leaves the race playable. Share uses the system sheet.
 
 The full asset checkout includes the game's WAV files. Run `.venv/bin/python scripts/race/mix_audio.py <recordings-folder> --quick` with NumPy and FFmpeg to refresh both the Unreal sources and the offline `race-bank.js` before packaging. The public source checkout uses simple engine and event tones when the bank is absent.
 

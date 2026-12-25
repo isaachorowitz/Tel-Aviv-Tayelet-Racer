@@ -91,21 +91,43 @@ test("private requests keep the bearer out of URLs, public endpoints and sponsor
   assert.match(dashboard({courses:[{course:4,starts:6,finishes:3,visibleMs:4500,visibleRuns:2}]}),/4.5 s/);
 });
 
-test("the unsupported-browser fallback keeps an invitation intact and offers Quick Race on the homepage", async () => {
+test("a computer that cannot run the game copies its link and is never sent to the phone demo", async () => {
   const app = readFileSync(new URL("../public/app.js",import.meta.url),"utf8");
   for (const room of [undefined,"12345"]) {
-    let click, copied, quick;
-    const share = {classList:{add(){}},addEventListener:(_,fn) => click = fn,before:a => quick = a};
-    const play = {querySelector:s => s === ".needs" ? {replaceChildren(){}} : share};
+    let click, copied, needs;
+    const go = {addEventListener:(_,fn) => click = fn};
+    const play = {querySelector:s => s === ".needs" ? {replaceChildren(node){ needs = node; }} : go};
     const document = {
-      documentElement:{dataset:{room}}, hidden:true, createElement:()=>({}),
-      querySelectorAll:s => s === ".way.play" ? [play] : [],querySelector:()=>null,
-      addEventListener(){},getElementById(){},
+      documentElement:{dataset:{room}},createElement:()=>({}),
+      querySelectorAll:s => s === ".way.play" ? [play] : [],
     };
-    runInNewContext(app,{document,matchMedia:()=>({matches:false}),setInterval(){},
-      navigator:{clipboard:{writeText:value => copied = value}}});
+    runInNewContext(app,{document,navigator:{clipboard:{writeText:value => copied = value}}});
     await click({preventDefault(){}});
     assert.equal(copied,"https://tayelet.ziplyne.agency/" + (room ? "r/12345" : ""));
-    assert.equal(quick?.href,room ? undefined : "/quick/");
+    assert.match(needs.textContent,/Chrome or Edge/);
+    assert.equal(go.href,room ? "/r/12345" : "/");
+  }
+});
+
+test("the phone page sends the computer the same link the phone was given", async () => {
+  const source = readFileSync(new URL("../public/phone/phone.js",import.meta.url),"utf8");
+  for (const [room,pathname,search,link] of [[undefined,"/","","/"],["12345","/r/12345","","/r/12345"],[undefined,"/play/","?challenge=abc","/play/?challenge=abc"]]) {
+    let click, shared;
+    const send = {addEventListener:(_,fn) => click = fn};
+    runInNewContext(source,{location:{pathname,search},navigator:{share:async ({url}) => { shared = url; }},
+      document:{documentElement:{dataset:{room}},getElementById:()=>send,querySelector:()=>({addEventListener(){}})}});
+    await click();
+    assert.equal(shared,"https://tayelet.ziplyne.agency" + link);
+  }
+});
+
+test("a touch screen that calls itself a computer is remembered as a phone, a laptop is not", () => {
+  const source = readFileSync(new URL("../public/device.js",import.meta.url),"utf8");
+  const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605", windows = "Mozilla/5.0 (Windows NT 10.0) Chrome/143", android = "Mozilla/5.0 (X11; Linux x86_64) Chrome/143", iphone = "Mozilla/5.0 (iPhone) Mobile";
+  for (const [userAgent,maxTouchPoints,coarse,small,reloads] of [[mac,5,true,true,1],[mac,0,false,false,0],[windows,10,true,false,0],[android,5,true,true,1],[android,0,false,false,0],[iphone,5,true,true,0]]) {
+    let count = 0; const document = {cookie:"",documentElement:{dataset:{}}};
+    const open = () => runInNewContext(source,{document,navigator:{userAgent,maxTouchPoints},location:{reload:()=>count++},matchMedia:q => ({matches:q.includes("coarse") && coarse})});
+    open(); open();
+    assert.equal("phone" in document.documentElement.dataset,small,userAgent); assert.equal(count,reloads,userAgent);
   }
 });

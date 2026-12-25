@@ -59,7 +59,7 @@ Choose any of 16 rides, including an electric bike, delivery scooter, tuk-tuk, e
 
 Use **Race Club** to link a profile, compare times by course and mode, challenge a friend, run a private tournament or represent a city in ranked races. A Mac can link for a session using a one-time code copied from the club. See the [club contract](docs/club-api.md) and [multiplayer protocol](docs/multiplayer.md). Release the browser client, Mac build, rooms and club together.
 
-**Quick Race** is a short offline sprint in the browser and the [iPhone and Android apps](mobile/README.md). It uses a separate clock and local records. The full Unreal race has its own larger download. See the [build and playtest notes](docs/racing-plan.md).
+**Quick Race** is the phone demo: a short sprint in a phone browser and the [iPhone and Android apps](mobile/README.md). The site gives phones and tablets only the demo, with a link to send the full game to a computer, and gives computers only the full game (`site/src/device.ts`). It uses a separate clock and local records. The full Unreal race has its own larger download. See the [build and playtest notes](docs/racing-plan.md).
 
 ## Race modes
 

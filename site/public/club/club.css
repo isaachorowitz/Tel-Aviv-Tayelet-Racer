@@ -120,3 +120,4 @@ output { font-size: 15px; }
   header { display: block; }
   .mast .go { display: inline-flex; }
 }
+html:not([data-phone]) .on-phone, [data-phone] .on-computer { display: none; }

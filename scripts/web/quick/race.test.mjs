@@ -30,8 +30,6 @@ test("the bundle uses local assets and stable survey IDs", () => {
   assert.ok(satire.every(([, , , vehicle]) => vehicle));
   assert.equal(new Set(satire.map((ride) => ride[3])).size, 6);
   for (const [, path] of read("index.html").matchAll(/(?:src|href)="([^"]+)"/g)) {
-    if (["https://tayelet.ziplyne.agency/play/", "https://tayelet.ziplyne.agency/club/"].includes(path))
-      continue;
     assert.ok(new URL(path, base).href.startsWith(base.href));
     assert.ok(statSync(new URL(path, base)).isFile());
   }

@@ -298,19 +298,35 @@ describe("rooms", { concurrency: Number(process.env.AT_ONCE) || true }, () => {
       let html = ""; for await (const part of r) html += part; done(new Response(html, { status: r.statusCode, headers: Object.entries(r.headers).filter(([, v]) => typeof v === "string") }));
     }).on("error", fail));
     const go = await open(`/r/${code}`, "chrome"); assert.equal(go.status, 302); assert.equal(go.headers.get("location"), `/play/?room=${code}`);
-    for (const who of ["safari", "phone", "chat"]) {
+    for (const who of ["safari", "chat"]) {
       const r = await open(`/r/${code}`, who), html = await r.text(); assert.equal(r.status, 200, who); assert.match(html, new RegExp(`data-room="${code}"`)); assert.match(html, /A friend is waiting to race you/); assert.match(html, new RegExp(`Race Friends and type ${code}<`)); assert.doesNotMatch(html, /class="go friends"/);
       assert.match(html, /og:title" content="Join the Race/); assert.match(html, /og:image" content="https:\/\/tayelet\.ziplyne\.agency\/card\.jpg/); assert.match(html, new RegExp(`og:url" content="https://tayelet.ziplyne.agency/r/${code}"`)); assert.equal(html.match(new RegExp(`href="/play/\\?room=${code}"`, "g")).length, 2); assert.match(r.headers.get("content-security-policy"), /script-src 'self'/);
     }
+    { const r = await open(`/r/${code}`, "phone"), html = await r.text(); assert.equal(r.status, 200); assert.match(html, new RegExp(`data-room="${code}"`)); assert.match(html, /waiting to race you on a computer/); assert.match(html, new RegExp(`tayelet.ziplyne.agency/r/${code}<`)); assert.match(html, /This Is Just a Demo/); assert.doesNotMatch(html, /href="\/play/); }
     for (const path of ["/r/99999", "/r/abc", "/r/"]) { const r = await open(path, "chrome"), html = await r.text(); if (path === "/r/99999" && r.status === 302) continue; assert.equal(r.status, 404, path); assert.match(html, /This race has closed/); assert.match(html, /href="\/play\/"/); assert.doesNotMatch(html, /data-room/); }
     // The local R2 bucket may be empty. Every browser must reach the same loader without a redirect.
     for (const path of [`/play/?room=${code}`, "/play/?room=../x"]) {
       const chrome = await open(path, "chrome");
       assert.ok([200, 404].includes(chrome.status)); assert.equal(chrome.headers.get("cross-origin-embedder-policy"), "require-corp");
-      for (const who of ["safari", "phone"]) {
+      for (const who of ["safari"]) {
         const r = await open(path, who); assert.equal(r.status, chrome.status, who); assert.equal(r.headers.get("location"), null, who);
         assert.equal(r.headers.get("cross-origin-embedder-policy"), "require-corp", who);
       }
+    }
+  });
+
+  test("a phone gets only the demo and a computer only the full game", async () => {
+    const open = (path, headers) => new Promise((done, fail) => get(`${site}${path}`, { headers }, async (r) => { let html = ""; for await (const part of r) html += part; done({ status: r.statusCode, to: r.headers.location && new URL(r.headers.location, site).pathname, vary: r.headers.vary ?? "", html }); }).on("error", fail));
+    const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15";
+    const phones = [{ "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) Mobile/15E148 Safari/604.1" }, { "User-Agent": "Mozilla/5.0 (Linux; Android 16; Tablet) Chrome/143 Safari/537.36" }, { "User-Agent": mac, Cookie: "a=b; device=phone" }, { "User-Agent": "Chrome/143", "Sec-CH-UA-Mobile": "?1" }];
+    for (const headers of phones) {
+      for (const path of ["/", "/play", "/play/", "/play/?challenge=x"]) { const r = await open(path, headers); assert.equal(r.status, 200, path); assert.match(r.html, /This Is Just a Demo/, path); assert.match(r.html, /href="\/quick\/"/); assert.doesNotMatch(r.html, /href="\/(play|download)/); assert.match(r.vary, /User-Agent/); }
+      const demo = await open("/quick/", headers); assert.equal(demo.status, 200); assert.match(demo.html, /id="garage"/);
+    }
+    for (const agent of [mac, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/143.0.0.0 Safari/537.36"]) {
+      const headers = { "User-Agent": agent }, r = await open("/", headers); assert.match(r.html, /href="\/play\/"/); assert.doesNotMatch(r.html, /href="\/quick|Just a Demo/);
+      for (const path of ["/quick", "/quick/", "/quick/?course=3", "/quick/index.html", "/phone/", "/phone"]) { const x = await open(path, headers); assert.equal(x.status, 302, path); assert.equal(x.to, "/", path); }
+      assert.equal((await open("/quick/audience.js", headers)).status, 200);
     }
   });
 

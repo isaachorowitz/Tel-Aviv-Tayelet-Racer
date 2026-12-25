@@ -123,7 +123,6 @@ main {
 }
 header,
 .row,
-nav,
 .actions,
 .dash,
 #touch,
@@ -199,8 +198,7 @@ h2 {
   letter-spacing: -0.04em;
 }
 #profile,
-.meta,
-nav {
+.meta {
   font-size: clamp(12px, 2vmin, 15px);
 }
 .row.meta {
@@ -249,11 +247,19 @@ nav {
   min-height: clamp(48px, 8vh, 66px);
   box-shadow: 0 4px 0 #ca7620;
 }
-nav {
-  justify-content: space-around;
+#computer {
+  display: grid;
+  gap: 2px;
+  padding: 7px 10px;
+  background: #20475b;
+  font-size: clamp(13px, 3.6vmin, 16px);
+  line-height: 1.2;
+  text-align: center;
 }
-nav a {
-  padding: 8px 0 2px;
+#computer b {
+  color: var(--sun);
+}
+#computer span {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -473,8 +479,9 @@ progress::-webkit-progress-value {
   .go {
     min-height: 44px;
   }
-  nav a {
-    padding: 4px 0 1px;
+  #computer {
+    padding: 4px 8px;
+    font-size: 13px;
   }
   #timing {
     padding: 6px 10px;
