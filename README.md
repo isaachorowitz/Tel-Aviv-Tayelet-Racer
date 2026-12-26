@@ -139,6 +139,8 @@ python3 $T/doctor.py "https://tayelet.ziplyne.agency/play/?nocount=1"           
 
 ## How the map is made
 
+The [offline course builder](scripts/race/course_builder/) turns GeoJSON or OpenStreetMap roads into a Survey row, a preview mesh and a map with an elevation profile.
+
 `scripts/race/rebuild.sh [--from course|track|dress|import]` turns map data into the playable level: `course` works out the three routes and their levels, `track` cuts the racing surface into the ground, fits the generated buildings to real plots and clears what they replace, `dress` places barriers, people, cars and street furniture, and `import` only loads the results into Unreal. `STEPS=` picks the Unreal steps, for example `STEPS=bake_race`.
 
 - `world/` holds the map data (OpenStreetMap, height survey) and every engine-ready mesh in `world/race/art`.
@@ -176,6 +178,7 @@ Sources are in [CREDITS.md](CREDITS.md).
 
 The code is under the [MIT License](LICENSE). It doesn't cover these:
 
+- **[Galicia course example](scripts/race/course_builder/examples/galicia/):** roads and map data © OpenStreetMap contributors ([ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)), terrain derived from MDT05 © Instituto Geográfico Nacional ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The [source notes](scripts/race/course_builder/examples/galicia/README.md) cover the inputs and derived fixtures.
 - **Characters, logo, screenshots and other pictures of the game:** © Isaac Horowitz, all rights reserved.
 - **Map-based data in `world/race` and `unreal/Content/Survey`:** [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), © OpenStreetMap contributors and the other sources in [CREDITS.md](CREDITS.md).
 - **Comparison pictures in `docs`:** each follows the license of its photo, listed in [the folder's credits](docs/2026-12-23-comparison/CREDITS.md).
