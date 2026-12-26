@@ -166,6 +166,8 @@ Compare the [map](examples/galicia/expected/map.svg) with the [height profile](e
 
 The [preview renderer](preview.py) draws the [background features](examples/galicia/context.json) underneath the course. Coastline, beaches and street names help you recognize the location. For a new location, omit `context` to start with a grid. Follow the [map guide](preview.md) to add streets, coastline and labels in the same geographic frame. Record sources in `attribution` and keep [ATTRIBUTION.txt](examples/galicia/expected/ATTRIBUTION.txt) with shared results.
 
+To try the road by itself, follow the [optional Unreal preview](unreal.md). It creates a separate project with the road, two gates and one kart. The translation below is only needed when sharing space with other courses.
+
 ### Place a course in a development copy
 
 The unshifted example starts at (0, 0), inside the Tel Aviv courses. The ten bundled centerlines end below 49,000 m on the south axis. Here we place the new start at 56,000 m south and leave elevation unchanged. Check the bounds again if you change the input or add other courses.

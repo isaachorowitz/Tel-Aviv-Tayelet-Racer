@@ -36,4 +36,8 @@ The [build script](build.py) passes each result to the next stage in memory. It 
 
 [Previews](preview.md) draw the road over optional geographic context and embed both charts in an offline report with a checkpoint table. The context does not affect routing. Keep source credits alongside any exported files. The [staging instructions](galicia.md#place-a-course-in-a-development-copy) append the row to a separate copy of the game list. The runtime does not load the OBJ as a new city or collision mesh.
 
+## 6. Optional Unreal preview
+
+[Stage and drive a separate project](unreal.md) to turn the row into a local Unreal map. The original course list and runtime source stay untouched.
+
 [Try the pipeline in Galicia](galicia.md) · [Use your own inputs](city.md)
