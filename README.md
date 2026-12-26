@@ -14,7 +14,7 @@ Built with Unreal Engine 5.9, Blender, Higgsfield and Claude Opus 5.6.
 
 ## What's here
 
-**Cloning this won't give you a playable game.** The 3D models, textures, maps and sound aren't included. They take up several gigabytes, and some come from Epic's templates, which can't be posted publicly. You can read and compile the code, and play the finished game at the link above.
+**Cloning this won't give you a playable game.** The full game's 3D models, textures, maps and sound aren't included. They take up several gigabytes, and some come from Epic's templates, which can't be posted publicly. You can read and compile the code, and play the finished game at the link above.
 
 | Folder | What it holds |
 |---|---|
@@ -136,6 +136,12 @@ bash $T/with.sh 8811 none $OUT node $T/tour.mjs "http://localhost:8811/?args=-Ra
 node $T/again.mjs <folder>                                                                   # live: a first and a return visit
 python3 $T/doctor.py "https://tayelet.ziplyne.agency/play/?nocount=1"                        # live: Epic's hosting check
 ```
+
+## Build a reference kart
+
+[![Seated driver and procedural kart in Blender](docs/driver-kit/overview.webp)](scripts/race/driver_kit/)
+
+[Generate a stock-size kart in Blender and check a seated driver](scripts/race/driver_kit/README.md). Open the [animated example](world/race/source/driver-kit/) directly from your checkout.
 
 ## How the map is made
 

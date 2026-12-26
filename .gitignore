@@ -57,6 +57,33 @@
 /world/race/level.json
 !/world/race/landmarks/
 
+# Only the reference kit is distributable under source/.
+!/world/race/source/
+/world/race/source/*
+!/world/race/source/driver-kit/
+/world/race/source/driver-kit/*
+!/world/race/source/driver-kit/LICENSE.md
+!/world/race/source/driver-kit/README.md
+!/world/race/source/driver-kit/kart_driver.blend
+!/world/race/source/driver-kit/driver/
+/world/race/source/driver-kit/driver/*
+!/world/race/source/driver-kit/driver/dummy.fbx
+!/world/race/source/driver-kit/driver/dummy.glb
+!/world/race/source/driver-kit/kart/
+/world/race/source/driver-kit/kart/*
+!/world/race/source/driver-kit/kart/kart.glb
+!/world/race/source/driver-kit/kart/parts/
+/world/race/source/driver-kit/kart/parts/*
+!/world/race/source/driver-kit/kart/parts/KartBody.glb
+!/world/race/source/driver-kit/kart/parts/KartBumper.glb
+!/world/race/source/driver-kit/kart/parts/KartHelm.glb
+!/world/race/source/driver-kit/kart/parts/KartTireF.glb
+!/world/race/source/driver-kit/kart/parts/KartTireR.glb
+!/world/race/source/driver-kit/textures/
+/world/race/source/driver-kit/textures/*
+!/world/race/source/driver-kit/textures/dummy01_basecolor.png
+!/world/race/source/driver-kit/textures/dummy01_metallic_roughness.png
+
 __pycache__/
 .DS_Store
 node_modules/

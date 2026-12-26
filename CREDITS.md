@@ -104,3 +104,7 @@ These portraits informed the six satire drivers' likenesses. The photographs sta
 - The Na Nach song: [ננחנחמנחמן מאומן | מלווה מלכה בקבר דוד המלך](https://www.youtube.com/watch?v=NY6BbTLZaYs), recorded live at King David's Tomb in Jerusalem on a Saturday night in November 2024, by [King David's Tomb](https://www.youtube.com/channel/UCkXa3bt774HQQSboy1S_Uxg), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Changed: cut to 55 seconds, brought to an even beat and made to loop, with the singing brought forward.
 - The engine, tire scrub, road texture, turbo and four course ambiences were generated with OpenAI Sound and edited for racing.
 - Characters, karts, props, signs, voices, other music and other effects were generated through Higgsfield for this project. The six satire drivers were generated through fal.ai, with Nano Banana Pro for the pictures and Meshy for the models. The 3D assets were rebuilt or cleaned in Blender.
+
+## Blender driver kit
+
+The [reference kart](scripts/race/driver_kit/) is generated from the stock kart dimensions. The optional driver was created with a paid Tripo3D subscription and adapted for the kit. The companion models, custom texture maps and animations are released under the MIT license. See the [asset license and provenance](world/race/source/driver-kit/LICENSE.md).
