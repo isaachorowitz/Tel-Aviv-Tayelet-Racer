@@ -190,8 +190,12 @@ function tick(r, turn, drift) {
     }
   }
   const prev = r.z;
-  r.z += r.v * dt;
-  r.time += dt;
+  // Stop every racer at the instant the player crosses. A faster kart can
+  // pass in the unused fraction of a tick, or bump us after the line.
+  r.done = prev + r.v * dt >= r.length;
+  const elapsed = r.done ? (r.length - prev) / r.v : dt;
+  r.z = r.done ? r.length : prev + r.v * dt;
+  r.time += elapsed;
   if (prev < r.launch && r.z >= r.launch) {
     r.charge = 0;
     r.note = 640;
@@ -225,6 +229,7 @@ function tick(r, turn, drift) {
       }
     }
   }
+  r.place = 1;
   for (const b of r.bots) {
     b.slow = quiet(r, b.z) ? 0 : Math.max(0, b.slow - dt);
     const lane = (b.i % 2 ? -0.39 : 0.39) + 0.31 * Math.sin(b.z * 0.032 + b.i * 2.3);
@@ -232,7 +237,9 @@ function tick(r, turn, drift) {
     const pace =
       b.top + Math.sin(r.time * 0.8 + b.i) * 1.9 - Math.abs(sample(r.route.bends, b.z / r.length)) * 3;
     b.v += clamp((b.slow > 0 ? pace * 0.38 : pace) - b.v, -dt * 30, dt * (11 + b.i * 0.45));
-    b.z += b.v * dt;
+    b.z += b.v * elapsed;
+    if (b.z > r.z) r.place++;
+    if (r.done || b.z >= r.length) continue;
     if (quiet(r, b.z)) {
       b.slow = 0;
       continue;
@@ -250,12 +257,6 @@ function tick(r, turn, drift) {
       }
       r.hit = 0.36;
     }
-  }
-  r.place = 1 + r.bots.filter((b) => b.z > r.z).length;
-  if (r.z >= r.length) {
-    r.time -= (r.z - r.length) / r.v;
-    r.z = r.length;
-    r.done = true;
   }
 }
 function reward(r, profile) {

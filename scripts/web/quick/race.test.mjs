@@ -83,6 +83,23 @@ test("the speech follows an actual second-place finish and never awards a win", 
   }
 });
 
+test("photo finishes use crossing order and speed before any post-line contact", () => {
+  for (const gap of [0.05, 0.15]) {
+    const r = makeRace(0, 0);
+    r.v = 24;
+    r.z = r.length - 0.06;
+    r.x = 0;
+    const b = r.bots[0];
+    b.z = r.length - gap;
+    b.v = 48;
+    b.x = 0;
+    tick(r, 0, false);
+    assert.equal(r.place, gap === 0.05 ? 2 : 1);
+    assert.equal(r.hit, 0);
+    assert.ok(Math.abs(r.time - 0.06 / (24 + 16 / 120)) < 1e-10);
+  }
+});
+
 test("the buggy sheds exactly six panels and the props stop moving in quiet mode", () => {
   const operations = [];
   const context = new Proxy({ globalAlpha: 1 }, {

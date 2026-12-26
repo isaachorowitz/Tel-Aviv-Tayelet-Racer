@@ -108,11 +108,15 @@ test("stalled downloads offer retry, recover on progress and share the original 
   let time = 0, retries = 0, copied;
   const requests = [];
   Object.assign(context, {
-    URL, URLSearchParams, performance: { now: () => time },
+    URL, URLSearchParams, AbortSignal, performance: { now: () => time },
     navigator: { clipboard: { writeText: async url => { copied = url; } } },
     location: { search: "?room=12345&nocount=1", href: "https://example.org/play/?room=12345&nocount=1", reload: () => retries++ },
     setInterval: (fn, ms) => { timers.set(ms, fn); return ms; }, clearInterval: ms => timers.delete(ms),
-    setTimeout: () => {}, fetch: async url => { requests.push(url); return { ok: false }; }
+    setTimeout: () => {}, fetch: async (url, options) => {
+      assert.ok(options.signal instanceof AbortSignal);
+      requests.push(url);
+      return { ok: false };
+    }
   });
   Object.assign(document, { getElementById: get, querySelector: get, querySelectorAll: () => [get("words"), get("left")] });
   get("reload").parentElement = new Element();

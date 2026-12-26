@@ -57,6 +57,7 @@ void ARaceSound::Set(ARaceMode* InMode)
     Ambience->Stop();
     Ambience->SetSound(Background);
     Hush = Slide = 0.f;
+    Dialogue = {};
     Presence = 1.f;
     for (auto& E : Engines) for (auto& C : E.Part) if (C) { C->Stop(); Held.Remove(C); C->DestroyComponent(); }
     Engines.Reset(); Quiet.Reset();
@@ -68,7 +69,7 @@ void ARaceSound::Set(ARaceMode* InMode)
         Engines.Add(V);
     }
 }
-void ARaceSound::Music(FName What) { if (Tune == What) return; Tune = What; Song->Stop(); Song->SetSound(Wave(What)); Song->SetVolumeMultiplier(MusicLevel * .5f); if (Wave(What)) Song->Play(); }
+void ARaceSound::Music(FName What) { if (Tune == What) return; Tune = What; Song->Stop(); Song->SetSound(Wave(What)); Song->SetVolumeMultiplier(Dialogue.Gain(MusicLevel) * .5f); if (Wave(What)) Song->Play(); }
 void ARaceSound::Play(FName What, const FVector& P, float V, float Pitch) { if (FVector::DistSquared(Ears(this), P) > 80. * 80.) return; if (auto* W = Wave(What)) UGameplayStatics::PlaySoundAtLocation(this, W, P * 100., V * SoundLevel, Pitch, 0, Near); }
 void ARaceSound::Flat(FName What, float V, float Pitch) { if (auto* W = Wave(What)) UGameplayStatics::PlaySound2D(this, W, V * SoundLevel, Pitch); }
 void ARaceSound::Voice(const AKart& K, const TCHAR* Kind)
@@ -98,7 +99,7 @@ void ARaceSound::CityScore()
     if (Beat==LastBeat) return;
     LastBeat=Beat;
     if (Mode->Player() && Race::Quiet(Mode->Course(),Mode->Player()->Along)) return;
-    const float Gain=MusicLevel*(Hush>0?.028f:.067f);
+    const float Gain=Dialogue.Gain(MusicLevel)*(Hush>0?.028f:.067f);
     const int32 Note=Melody[City][Beat%16];
     if (Note>=0) if (auto* W=Wave(City==2 || City==5 ? TEXT("Beep") : TEXT("Bell")))
         UGameplayStatics::PlaySound2D(this,W,Gain,.60f*FMath::Pow(2.f,Note/12.f));
@@ -108,6 +109,7 @@ void ARaceSound::CityScore()
 void ARaceSound::Step(float Dt)
 {
     if (!Mode) return; for (auto& Q : Quiet) Q.Value -= Dt; Hush = FMath::Max(0.f, Hush - Dt);
+    Dialogue.Step(Dt);
     const bool Live = !Mode->Paused(); const float Slow = UGameplayStatics::GetGlobalTimeDilation(this); const AKart* Me = Mode->Player(); const float S = SoundLevel * (Live ? 1.f : .0f);
     const bool InQuietZone = Me && Race::Quiet(Mode->Course(), Me->Along);
     Presence = FMath::FInterpTo(Presence, InQuietZone ? .18f : 1.f, Dt, 5.f);
@@ -145,6 +147,6 @@ void ARaceSound::Step(float Dt)
     float Fans = .10f; if (Me) { const auto& C = Mode->Course(); float D = FMath::Min(Along, C.Length - Along); for (const auto& P : C.Places) D = FMath::Min(D, FMath::Abs(P.Key - Along)); Fans = .10f + .34f * FMath::Clamp(1 - D / 70.f, 0.f, 1.f); }
     Put(Crowd, Fans * S * .65f * Presence * Duck, Slow);
     Put(Ambience, (.24f - .07f * Speed) * S * Presence, 1.f);
-    Song->SetVolumeMultiplier(FMath::Max(.0001f, MusicLevel * (Live ? 1.f : .45f) * RadioGain));
+    Song->SetVolumeMultiplier(FMath::Max(.0001f, Dialogue.Gain(MusicLevel) * (Live ? 1.f : .45f) * RadioGain));
     Song->SetPitchMultiplier(FMath::Lerp(1.f, Slow, .35f));
 }

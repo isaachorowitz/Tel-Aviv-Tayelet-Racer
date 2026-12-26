@@ -4,7 +4,11 @@
   const touch = !/Windows|CrOS/.test(navigator.userAgent) && ((/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ||
     (matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches));
   if (named || touch) document.documentElement.dataset.phone = "";
-  if (named || !touch || document.cookie.includes("device=phone")) return;
-  document.cookie = "device=phone; Path=/; Max-Age=31536000; SameSite=Lax; Secure";
-  if (document.cookie.includes("device=phone")) location.reload();
+  if (named || !touch) return;
+  const remembered = () => /(?:^|;\s*)device=phone(?:;|$)/.test(document.cookie);
+  try {
+    if (remembered()) return;
+    document.cookie = "device=phone; Path=/; Max-Age=31536000; SameSite=Lax; Secure";
+    if (remembered()) location.reload();
+  } catch { /* Some private browsers block cookie access. */ }
 })();

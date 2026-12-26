@@ -224,6 +224,11 @@ test("only authenticated room results affect rank, once, excluding late and dupl
 
 test("edge checks precede object calls, shared quotas persist and fail closed", async t => {
   const { api, guest, env, calls, db, restart, advance } = fixture(t);
+  await api("board?scope=friends", null, undefined, 401);
+  await api("board?scope=private", null, undefined, 400);
+  env.CLUB_REQUESTS.limit = async () => { throw new TypeError("binding unavailable"); };
+  await api("board", null, undefined, 503);
+  env.CLUB_REQUESTS.limit = async () => ({ success: true });
   await api("guest", null, "x".repeat(32769), 413);
   await api("me?token=no", null, undefined, 400);
   await api("guest", null, "{", 400);
@@ -243,4 +248,148 @@ test("edge checks precede object calls, shared quotas persist and fail closed", 
   db.exec("UPDATE limits SET n=100000 WHERE key='day'");
   await api("guest", null, {}, 429);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM players").get().n, 1);
+});
+
+test("start retries preserve the original event, member privacy and score across restart", async t => {
+  const { api, guest, advance, restart, db } = fixture(t);
+  const host = await guest(), racer = await guest(), visitor = await guest();
+  const options = { name: "Team A", course: 0, items: true };
+  const a = await api("office", host, options), b = await api("office", visitor, { ...options, name: "Team B" });
+  for (const { code } of [a, b]) await api("join", racer, { code });
+  await api("start", host, start);
+  advance(finish.ms);
+  const { challenge } = await api("finish", host, finish);
+  const entry = { ...start, office: a.id, challenge };
+  await api("start", racer, entry);
+  advance(110000);
+  restart();
+  await api("start", racer, entry);
+  for (const change of [{ office: b.id }, { office: undefined }, { challenge: undefined }])
+    await api("start", racer, { ...entry, ...change }, 409);
+  const result = await api("finish", racer, { ...finish, ms: 110000, ghost: [], office: b.id });
+  assert.equal(result.beat, true);
+  assert.equal(db.prepare("SELECT starts FROM reports").get().starts, 2);
+  assert.deepEqual((await api("office/" + a.id, host)).rows.map(r => r.id), [racer.id]);
+  await api("office/" + a.id, visitor, undefined, 404);
+  assert.deepEqual((await api("office/" + b.id, visitor)).rows, []);
+  assert.deepEqual((await api("me", host)).offices, [{ ...options, id: a.id }]);
+  for (const data of [await api("board"), await api("challenge/" + result.challenge)])
+    for (const secret of [a.id, a.code, b.id, b.code]) assert.equal(JSON.stringify(data).includes(secret), false);
+});
+
+test("elapsed time boundaries, replacement and day-old inquiries use the recorded start", async t => {
+  const { api, guest, advance, db } = fixture(t), p = await guest();
+  await api("start", p, start);
+  advance(4999);
+  const next = { ...start, run: "newstart" };
+  await api("start", p, next, 429);
+  advance(1);
+  await api("start", p, next);
+  advance(finish.ms - 3001);
+  await api("finish", p, finish, 409);
+  await api("finish", p, { ...finish, ...next }, 400);
+  advance(1);
+  await api("finish", p, { ...finish, ...next });
+  advance(86400000 - finish.ms + 3000);
+  await api("inquiry", p, {});
+  assert.equal(db.prepare("SELECT count(*) n FROM contacts").get().n, 0);
+  await api("start", p, start);
+  advance(finish.ms + 60001);
+  await api("finish", p, finish, 400);
+  await api("finish", p, { ...finish, ms: finish.ms + 1 });
+  assert.equal((await api("me", p)).xp, 20);
+});
+
+test("tolerated grid and finish overshoots remain playable, then expire exactly at seven days", async t => {
+  const { api, guest, advance } = fixture(t), p = await guest();
+  await api("start", p, start);
+  advance(finish.ms);
+  const ghost = [[0, -10, 0], [60000, 1700, 0], [120000, 3543, 1]];
+  const { challenge } = await api("finish", p, { ...finish, ghost });
+  advance(7 * 86400000 - 1);
+  const saved = await api("challenge/" + challenge);
+  assert.equal(saved.ghost[0][1], 0);
+  assert.ok(saved.ghost[2][1] >= 3508 && saved.ghost[2][1] <= 3534);
+  advance(1);
+  await api("challenge/" + challenge, null, undefined, 404);
+  await api("start", p, { ...start, run: "expired1", challenge }, 404);
+  assert.equal((await api("me", p)).bests[0].challenge, null);
+});
+
+test("unchanged profiles avoid writes and rejected edits leave both fields intact", async t => {
+  const { api, guest, db } = fixture(t), p = await guest();
+  const update = { name: "   תל אביב  ", team: "jerusalem" };
+  const me = await api("profile", p, update);
+  assert.equal(me.name, "תל אביב");
+  db.exec("CREATE TEMP TRIGGER unchanged BEFORE UPDATE ON players BEGIN SELECT RAISE(ABORT, 'unexpected profile write'); END");
+  assert.deepEqual(await api("profile", p, update), me);
+  await api("profile", p, { name: "  ", team: null }, 400);
+  await api("profile", p, { name: "Other", team: "unknown" }, 400);
+  assert.deepEqual(await api("me", p), me);
+});
+
+test("a tied win splits Elo without awarding a city and receipts survive the deadline", async t => {
+  const { api, guest, advance, env, db } = fixture(t);
+  const players = [await guest(), await guest(), await guest()];
+  for (const p of players) await api("profile", p, { team: "tlv" });
+  const results = players.map(({ id }, i) => ({ id, ms: i === 2 ? 110000 : 100000, late: false }));
+  const at = Date.now() - 720000;
+  await rankRace(env, "tie", at, results, 0);
+  await rankRace(env, "tie", at, results, 0);
+  const board = await api("board?scope=ranked");
+  assert.deepEqual(board.rows.map(r => r.rating), [1008, 1008, 984]);
+  assert.equal(board.teams.tlv, 0);
+  advance(1);
+  await rankRace(env, "tie", at, results, 0);
+  await rankRace(env, "fresh", Date.now() - 120000, results, 0);
+  assert.deepEqual(db.prepare("SELECT key FROM rankedRaces").all().map(r => r.key), ["fresh"]);
+  assert.equal((await api("me", players[0])).ranked, 2);
+});
+
+test("a ninth simultaneous device retires only the oldest session and a new link supersedes the old", async t => {
+  const { api, guest, db, restart } = fixture(t), p = await guest();
+  const old = await api("link", p, {});
+  const copies = [];
+  for (let i = 0; i < 8; i++) {
+    const { code } = await api("link", p, {});
+    if (!i) await api("claim", null, old, 404);
+    copies.push(await api("claim", null, { code }));
+  }
+  restart();
+  assert.equal(db.prepare("SELECT count(*) n FROM devices").get().n, 8);
+  await api("me", p, undefined, 401);
+  for (const copy of copies) assert.equal((await api("me", copy)).id, p.id);
+});
+
+test("rejected office creation rolls back its capacity charge and duplicate joins remain free", async t => {
+  const { api, guest, db } = fixture(t), p = await guest();
+  const options = { name: "Tournament", course: 0, items: false };
+  let office;
+  for (let i = 0; i < 8; i++) office = await api("office", p, options);
+  await api("office", p, options, 409);
+  await api("join", p, { code: office.code });
+  assert.equal((await api("me", p)).offices.length, 8);
+  assert.equal(db.prepare("SELECT count(*) n FROM offices").get().n, 8);
+  assert.equal(db.prepare("SELECT n FROM limits WHERE key='offices'").get().n, 8);
+});
+
+test("at capacity one new finish evicts only the oldest recording, even after a retry", async t => {
+  const { api, guest, db, advance } = fixture(t), p = await guest();
+  await api("start", p, start);
+  advance(finish.ms);
+  const first = await api("finish", p, finish);
+  db.prepare(`WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<9999)
+    INSERT INTO shares SELECT printf('%016x',n),?,'filler_'||n,0,15,1,120000,'[]',?+n FROM seq`).run(p.id, Date.now());
+  db.exec("UPDATE limits SET n=10000 WHERE key='shares'");
+  const run = "newshare";
+  await api("start", p, { ...start, run });
+  advance(finish.ms);
+  const body = { ...finish, run, ms: finish.ms + 1 };
+  const second = await api("finish", p, body);
+  assert.deepEqual(await api("finish", p, body), second);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM shares").get().n, 10000);
+  await api("challenge/" + first.challenge, null, undefined, 404);
+  await api("challenge/0000000000000001");
+  await api("challenge/" + second.challenge);
+  assert.equal((await api("board")).rows[0].challenge, null);
 });

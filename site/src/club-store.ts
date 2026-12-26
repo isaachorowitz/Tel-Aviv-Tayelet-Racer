@@ -130,7 +130,7 @@ export class ClubStore {
   }
   private issue(id: string, c: Credentials, now: number) {
     // Keep the seven newest previous sessions. A linked device gets its own revocable token.
-    this.sql.exec("DELETE FROM devices WHERE hash IN (SELECT hash FROM devices WHERE id=? ORDER BY added DESC LIMIT -1 OFFSET 7)", id);
+    this.sql.exec("DELETE FROM devices WHERE hash IN (SELECT hash FROM devices WHERE id=? ORDER BY added DESC,rowid DESC LIMIT -1 OFFSET 7)", id);
     this.sql.exec("INSERT INTO devices VALUES(?,?,?)", c.digest, id, now);
     return { id, name: this.player(id).name, token: c.secret };
   }
@@ -180,12 +180,27 @@ export class ClubStore {
     return { teams, rows: this.times(scope, now, course, items, id) };
   }
 
+  private target(challenge: unknown, now: number, course: number, items: boolean) {
+    if (challenge === undefined) return null;
+    check(validId(challenge));
+    // A start only needs the goal. Leave the recording in SQLite until someone requests playback.
+    const row = this.rows<{course:number;items:number;ms:number}>(
+      "SELECT course,items,ms FROM shares WHERE challenge=? AND at>?", challenge, now - 7 * day)[0];
+    check(row, 404, "Challenge unavailable");
+    check(row.course === course && !!row.items === items, 409, "Wrong event");
+    return row.ms;
+  }
   private challenge(challenge: unknown, now: number) {
     check(validId(challenge));
     const row = this.rows<Time & {ghost:string}>(`SELECT s.challenge,s.id,p.name,s.course,s.racer,s.items,s.ms,s.ghost
       FROM shares s JOIN players p ON p.id=s.id WHERE challenge=? AND at>?`, challenge, now - 7 * day)[0];
     check(row, 404, "Challenge unavailable");
-    return { ...row, items: !!row.items, ghost: JSON.parse(row.ghost) };
+    // The game rejects the entire replay for one off-route point. Preserve the
+    // accepted grid/finish tolerance, including old recordings, but serve points
+    // inside the route (survey lengths here are rounded to whole meters).
+    const ghost: [number, number, number][] = JSON.parse(row.ghost);
+    for (const point of ghost) point[1] = Math.max(0, Math.min(lengths[row.course]! - 1, point[1]));
+    return { ...row, items: !!row.items, ghost };
   }
   private race(id: string, path: string, b: Body, now: number) {
     const { run, course, items, racer, ms, place, visibleMs } = b;
@@ -194,13 +209,18 @@ export class ClubStore {
     const s = this.rows<Start>("SELECT * FROM starts WHERE id=?", id)[0];
     const matches = s && s.run === run && s.course === course && s.racer === racer && !!s.items === items;
     if (path === "start") {
-      if (matches) return { run };
+      if (matches) {
+        // Retries must agree with the saved entry. Only the target time is persisted.
+        check((s.office ?? undefined) === b.office &&
+          s.target === this.target(b.challenge, now, course, items), 409, "Wrong event");
+        return { run };
+      }
       check(s?.run !== run && !this.rows("SELECT 1 FROM shares WHERE id=? AND run=?", id, run).length, 409, "Run already used");
       check(!s || now - s.at >= 5000, 429, "Too many starts");
-      const target = b.challenge === undefined ? null : this.challenge(b.challenge, now);
+      const target = this.target(b.challenge, now, course, items);
       const office = b.office === undefined ? null : this.office(id, b.office);
-      for (const match of [target, office]) check(!match || (match.course === course && match.items === items), 409, "Wrong event");
-      this.sql.exec("INSERT OR REPLACE INTO starts VALUES(?,?,?,?,?,?,?,?,NULL)", id, run, course, racer, +items, now, target?.ms ?? null, office?.id ?? null);
+      check(!office || (office.course === course && office.items === items), 409, "Wrong event");
+      this.sql.exec("INSERT OR REPLACE INTO starts VALUES(?,?,?,?,?,?,?,?,NULL)", id, run, course, racer, +items, now, target, office?.id ?? null);
       this.sql.exec("INSERT INTO reports(course,starts) VALUES(?,1) ON CONFLICT(course) DO UPDATE SET starts=starts+1", course);
       return { run };
     }
@@ -274,7 +294,8 @@ export class ClubStore {
       const p = this.player(id);
       const team = b.team === undefined ? p.team : b.team;
       check(team === null || team === "tlv" || team === "jerusalem");
-      this.sql.exec("UPDATE players SET name=?,team=? WHERE id=?", b.name === undefined ? p.name : nameOf(b.name), team, id);
+      const name = b.name === undefined ? p.name : nameOf(b.name);
+      if (p.name !== name || p.team !== team) this.sql.exec("UPDATE players SET name=?,team=? WHERE id=?", name, team, id);
       return this.me(id, now);
     }
     if (path === "friend") {

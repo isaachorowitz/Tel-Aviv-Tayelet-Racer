@@ -557,7 +557,14 @@ void SRaceHud::PauseCard(FPage& P) const
     for (int32 I : {0, 1, 2, 3, 6, 5, 4})
     {
         if (I == 1 && bNet) continue; const bool On = Row == I; P.Box(740, Y, 440, H, On ? Sand : Deep, H / 2); ++P.L;
-        if (I == 2 || I == 3) { const float V = I == 2 ? Mode->Audio->MusicLevel : Mode->Audio->SoundLevel; P.Text(L[I], 772, Y + H / 2, 28, On ? Ink : Sand); for (int32 J = 1; J <= 10; ++J) { P.Box(890 + J * 24, Y + H / 2 - 13, 16, 26, V * 10 + .5f >= J ? Coral : Fade(On ? Ink : Sand, .22f), 5); Zone(P, 886 + J * 24, Y, 24, H, I, J); } }
+        if (I == 2 || I == 3)
+        {
+            const float V = I == 2 ? Mode->Audio->MusicLevel : Mode->Audio->SoundLevel;
+            P.Text(L[I], 772, Y + H / 2, 28, On ? Ink : Sand);
+            P.Text(TEXT("0"), 890, Y + H / 2, 24, V == 0 ? Coral : (On ? Ink : Sand), true, .5f);
+            Zone(P, 870, Y, 40, H, I, 0);
+            for (int32 J = 1; J <= 10; ++J) { P.Box(890 + J * 24, Y + H / 2 - 13, 16, 26, V * 10 + .5f >= J ? Coral : Fade(On ? Ink : Sand, .22f), 5); Zone(P, 886 + J * 24, Y, 24, H, I, J); }
+        }
         else if (I == 5) { P.Text(L[I], 772, Y + 21, 28, On ? Ink : Sand); P.Text(TEXT("Less heat, simpler picture"), 772, Y + 46, 20, Fade(On ? Ink : Sand, .8f), false); Toggle(P, 1078, Y + 10, 82, 42, Mode->Cool(), Fade(On ? Ink : Sand, .3f)); }
         else if (I == 6) { P.Text(L[I], 772, Y + H / 2, 28, On ? Ink : Sand); Toggle(P, 1078, Y + 10, 82, 42, bHints, Fade(On ? Ink : Sand, .3f)); }
         else P.Text(I == 4 && bNet ? TEXT("Leave Race") : L[I], 960, Y + H / 2, 30, On ? Ink : Sand, true, .5f); --P.L; if (I != 2 && I != 3) Zone(P, 740, Y, 440, H, I, -1); Y += H + 11;

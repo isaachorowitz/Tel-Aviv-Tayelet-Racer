@@ -16,10 +16,10 @@ const hooks = registerHooks({
 const { default: worker, Counter } = await import("../src/index.ts");
 hooks.deregister();
 
-function fixture(t, total = 0) {
+function fixture(t, total = 0, live = []) {
   let time = Date.UTC(2026,11,24,10), accesses = 0;
   t.mock.method(Date, "now", () => time);
-  const ids = new Map(), kv = new Map([["total", total]]), cache = new Map();
+  const ids = new Map(), kv = new Map([["total", total], ["live", live]]), cache = new Map();
   const storage = {
     kv: { get: key => kv.get(key), put: (key,value) => kv.set(key, value) },
     sql: { exec(query, id, day, last, os) {
@@ -71,6 +71,26 @@ test("public reads, game beats and private stats share one total, even after onl
   assert.equal((await f.beat(id, "ios")).players, 1);
   assert.equal((await f.beat("b".repeat(32), "android")).players, 2);
   assert.equal(f.counter.figures().players, 2);
+});
+
+test("mixed heartbeat intervals survive an unordered snapshot, renewal and expiry", t => {
+  const now = Date.UTC(2026,11,24,10);
+  const at = (age, every) => ({at:now-age, every, day:"2026-12-24", race:true});
+  const f = fixture(t, 4, [
+    ["recent",at(1,60)], ["gone",at(150001,60)],
+    ["slow",at(250000,120)], ["renew",at(740000,300)],
+  ]);
+  assert.equal(f.counter.now(),3);
+  assert.equal(f.counter.beat("renew","web",false,"").next,60);
+  f.advance(50000);
+  assert.equal(f.counter.now(),3);
+  f.advance(1);
+  assert.equal(f.counter.now(),2);
+  f.advance(99999);
+  assert.equal(f.counter.figures().racing,0);
+  assert.equal(f.counter.now(),1);
+  f.advance(1);
+  assert.equal(f.counter.now(),0);
 });
 
 test("the storage ceiling reports a lower bound even while new IDs are online", async t => {

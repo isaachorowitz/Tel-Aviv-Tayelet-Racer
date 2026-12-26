@@ -33,6 +33,66 @@ const kinds = (p) => p.log.map((m) => (Buffer.isBuffer(m) ? "state" : m.t));
 
 // On a busy computer the short waits below run over when everything goes at once: AT_ONCE=1 takes the tests one by one.
 describe("rooms", { concurrency: Number(process.env.AT_ONCE) || true }, () => {
+  test("a returning unfinished driver cancels the moving rival countdown without repeated room updates", async t => {
+    const { at, code, all: [a, b] } = await race(2, {}, { field: 3 });
+    t.after(at.end);
+    const rival = a.start.grid.findIndex(g => g.seat === -1);
+    a.drive(15, k => ({ k, v: 22 }));
+    await b.until("moving rival", () => b.bin.length);
+    b.leave();
+    await a.until("guest away", () => a.karts.includes(b.kart));
+    a.done();
+    const back = await at.join(code, { id: b.id });
+    await back.until("host crossed", () => back.log.some(m => m.t === "done" && m.k === a.kart));
+    back.say({ t: "back" });
+    await back.until("guest driving", () => !back.seat.away);
+    back.drive();
+    const snapshots = () => back.log.filter(m => m.t === "room").length;
+    const count = snapshots();
+    await wait(10_800);
+    assert.equal(back.over, null);
+    assert.equal(snapshots(), count, "the expired timer must not wake the room again");
+    back.done(12000);
+    await a.until("guest crossed", () => a.log.some(m => m.t === "done" && m.k === back.kart));
+    assert.equal(a.over, null, "the rival gets its window when the last driver actually finishes");
+    a.done(13000, rival);
+    await back.until("results", () => back.over);
+    assert.equal(back.over.results.find(d => d.k === rival).ms, 13000);
+  });
+
+  test("a reserved driver receives missed results before the rematch lobby", async t => {
+    const { at, code, all: [a, b] } = await race(2);
+    t.after(at.end);
+    b.leave();
+    await a.until("guest away", () => a.karts.includes(b.kart));
+    a.done(42000, b.kart);
+    a.done(43000);
+    await a.until("results", () => a.over);
+    a.say({ t: "again" });
+    await a.until("rematch", () => a.room.state === "lobby");
+    const back = await at.join(code, { id: b.id });
+    assert.equal(back.room.state, "lobby");
+    assert.deepEqual(kinds(back).slice(0, 2), ["over", "room"]);
+    assert.deepEqual(back.over, a.over);
+    a.say({ t: "go" });
+    await back.until("next race", () => back.start?.race === 2);
+    assert.equal(back.over, null);
+  });
+
+  test("a spectator reconnecting in a reused seat gets no previous driver's results", async t => {
+    const { at, code, all: [a, b] } = await race(2, { keep: 300 });
+    t.after(at.end);
+    b.leave();
+    await a.until("reservation released", () => a.room.players.length === 1);
+    a.done();
+    await a.until("results", () => a.over);
+    const spectator = await at.join(code);
+    assert.equal(spectator.room.you, b.room.you);
+    const back = await at.join(code, { id: spectator.id });
+    assert.equal(back.room.state, "over");
+    assert.equal(back.over, null);
+  });
+
   test("players get one result for a moving rival behind the last human", async (t) => {
     const { at, all: [a, b] } = await race(2, {}, { field: 3 });
     t.after(at.end);

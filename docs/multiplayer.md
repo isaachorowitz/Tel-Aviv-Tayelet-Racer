@@ -5,8 +5,8 @@ Up to eight people race each other from any mix of browsers and Macs. Empty plac
 ## Who decides what
 
 - **Your game** drives your kart and is the only judge of what happens to it: where it is, what it picks up, what hits it, when it finishes. Steering never waits for the network.
-- **The host's game** does the same for the computer rivals. The host is whoever made the room. When the host leaves, the player who has been there longest takes over.
-- **Somebody who stops answering** is not waited for. A browser freezes a game whose tab is hidden, so when nothing has come from a person for 2.5 seconds of a race, their seat is marked `away` and the host's game drives their kart. The same goes for somebody who left. If the one who went quiet is the host, the host changes first. When everybody goes quiet at the same moment, the line or the room stood still, so nobody is marked away until that has lasted 10 seconds.
+- **The host's game** does the same for the computer rivals. The first player to connect hosts the room. When the host leaves, the player who has been there longest takes over.
+- **Somebody who stops answering** is not waited for. A browser freezes a game whose tab is hidden, so when nothing has come from a person for 2.5 seconds of a race, their seat is marked `away` and the host's game drives their kart. The same goes for somebody who left. If the one who went quiet is the host, the host changes first. When two or more drivers all go quiet together, the room waits 10 seconds before marking them away.
 - **The room** (a Cloudflare Durable Object, one per room) passes messages on, keeps the clock, and checks sizes, rates and turns. It knows nothing about karts.
 
 Karts are numbered by their place in the `grid` list of the `start` message, the same in every game.
@@ -26,9 +26,9 @@ Codes are five digits, 10000 to 99999. `id` is a random number for this visit; t
 
 `enter=1` says that the game understands a newcomer in the middle of a race (below).
 
-The invite link is `https://tayelet.ziplyne.agency/r/48213`. It leads to `/play/?room=48213`. `/play/?room=new` makes a private room.
+The invite link is `https://tayelet.ziplyne.agency/r/48213`. A supported desktop navigation to an open room redirects to `/play/?room=48213`. Safari and link previews receive the invitation page. Phones get the demo notice with a button to share the invitation. `/play/?room=new` makes a private room.
 
-The three web requests refuse with `{"refused":<code>}` and status 426 (old version), 409 (full), 404 (no such room), 503 (switched off, or too many rooms open) or 429 (too many from one address).
+The three web requests refuse with `{"refused":<code>}` and status 426 (old version), 404 (no such room), 503 (switched off, or too many rooms open) or 429 (too many from one address). A full room reports `open: false` on lookup and closes an attempted new socket with code 4002.
 
 ## Text messages (JSON)
 
@@ -61,7 +61,7 @@ From the room:
 
 A public room starts by itself 10 seconds after the first person arrives; with everyone in it "ready" it starts at once.
 
-**Entering a race.** Somebody who joins a public room while its race is on takes over a computer rival's kart, from where it is. The newcomer gets the race's `start` message after the `room` message, and the others get `grid`. The seat begins `away`, so the host drives the kart until the newcomer's `back`. A race takes newcomers until 75 seconds after its start signal, as long as nobody has finished, a rival is left, and every game in the room sent `enter=1`. An expired reservation returns its kart to the computer pool, even when eight people started. The room announces that vacancy with `grid` before reusing its seat. Matchmaking skips races with no active driver and completed races until someone requests a rematch. A direct connection can still wait for the next race.
+**Entering a race.** Somebody who joins a public room while its race is on takes over a computer rival's kart, from where it is. The newcomer gets the race's `start` message after the `room` message, and the others get `grid`. The seat begins `away`, so the host drives the kart until the newcomer's `back`. A race takes newcomers until 75 seconds after its start signal, as long as no human driver has finished, a rival is left, and every game in the room sent `enter=1`. An expired reservation returns its kart to the computer pool, even when eight people started. The room announces that vacancy with `grid` before reusing its seat. Matchmaking skips races with no active driver and completed races until someone requests a rematch. A direct connection can still wait for the next race.
 
 Names are kept only in private rooms. In a public room every name is empty and the game shows the racer's own.
 
@@ -90,4 +90,4 @@ The server drops state with duplicate karts, invalid held items, nonzero padding
 
 ## Limits, enforced by the room
 
-8 people, 2,048 bytes a message (UTF-8 for text), 60 messages a second and 24 kB a second for each person (the host 90 and 40 kB), 10 minutes a race, 2 hours a room, 10 minutes with nobody doing anything. Pings and unchanged settings do not extend the idle deadline. An empty room closes after 30 seconds. Matchmaking holds a seat for eight seconds and skips rooms within three seconds of their start or entry deadline. The lobby allows up to 500 rooms total and 40 per address. Setting `ROOMS` to `off` stops new admissions. Existing rooms close when their updated code loads.
+8 people, 2,048 bytes a message (UTF-8 for text), 60 messages a second and 24 kB a second for each person (the host 90 and 40 kB), 10 minutes a race, 2 hours a room, 10 minutes with nobody doing anything. Pings and unchanged settings do not extend the idle deadline. An empty room closes after 30 seconds. Message and byte limits allow a three-second burst. Matchmaking holds a seat in memory for eight seconds and skips rooms within three seconds of their start or entry deadline. Lobby restarts clear these holds. The lobby allows up to 500 rooms total and 40 per address. Setting `ROOMS` to `off` stops new admissions. Existing rooms close when their updated code loads.

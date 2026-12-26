@@ -57,6 +57,7 @@ private:
         int32 Had = 0, Streak = 0, Spill = 0; float NextSpill = 0;
         float Crunch = 0, Clamp = 0, Flock = 0, Drag = 0;
         FVector From = FVector::ZeroVector; bool bFrom = false;   // where the kart was at the last picture
+        Race::FCoolerPass Coolers;
     };
 
     const TArray<TObjectPtr<AKart>>& All() const;

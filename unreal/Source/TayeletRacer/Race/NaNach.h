@@ -70,7 +70,7 @@ private:
     TMap<FName, FVector4f> Rects; TSharedPtr<class FJsonObject> Layout;
     TArray<FVan> Parked; TArray<FNote> Spots; TArray<FPaper> Flying; TArray<float> Left, Worn;
     FVector TalkAt = FVector::ZeroVector; float Talk = -1, Span = -1; int32 Sentence = 0; bool bRacing = false, bTalked = false, bBridge = false, bDespair = false, bHome = false, bSimcha = false, bHint = false; TMap<USceneComponent*, FVector> Rest;
-    uint8 Have = 0; float LastFor = 0, Dip = 0, DipFrom = 0, DipTo = 0; int32 Dial = 0, Theirs = -1; FName Playing; double SongAt = 0, VanAt = 0;
+    uint8 Have = 0; float LastFor = 0; int32 Dial = 0, Theirs = -1; FName Playing; double SongAt = 0, VanAt = 0;
     FRandomStream Dice{613};
     // What the screen shows.
     TSharedPtr<SNaNach> Screen; float Label = 0, Said = 0, SaidFor = 1, Face = 0, Pop[5] = {}, Bang = 0; FString Small, Big;

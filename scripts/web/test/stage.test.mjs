@@ -16,6 +16,9 @@ function read(name) {
 
 test("the packaged cover loads before first paint and retains its CSS on a cache hit", () => {
   const head = read("index.html").split("</head>")[0];
+  const device = head.match(/<script data-racer-device>([\s\S]*?)<\/script>/);
+  assert.ok(device && head.indexOf(device[0]) === head.indexOf("<script"), "check the device before boot");
+  assert.equal(device[1], readFileSync(new URL("../../../site/public/device.js", import.meta.url), "utf8"));
   assert.match(head, /<link rel="stylesheet" href="shell\/cover\.css">/);
   assert.match(read("shell/cover.css"), /#drive-pad button/);
   assert.match(head, /<script defer src="shell\/audience\.js" data-full-game><\/script>/);

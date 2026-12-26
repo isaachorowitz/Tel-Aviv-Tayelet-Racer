@@ -41,9 +41,9 @@ Play at https://tayelet.ziplyne.agency, in Chrome or Edge on a computer, or down
 | Next radio station | N | D-pad up |
 | Pause | Esc or P | Menu |
 
-The controls you need show along the bottom of the screen as you race, with the letters of your own keyboard or the buttons of your gamepad. Each one goes away once you've used it. **Show Controls** on the pause screen turns them off.
+Each race starts with keyboard or gamepad hints along the bottom of the screen. Driving hints fade as you use the controls or after the opening ten seconds. Other hints appear when you need an item or a recovery. **Show Controls** on the pause screen turns them off.
 
-In the development build, compatible touch browsers have steering arrows and a Gas button. Hold Gas and slide up to drift, then slide back for a boost. Tap Item to use the same item as E or X. Kobi rides Lime, a scooter with tighter steering and a lower top speed. The daily course earns one stamp per UTC day for a solo finish. Personal bests stay on the device, separately for each course and mode.
+On computers with compatible touchscreens, browsers have steering arrows and a Gas button. Hold Gas and slide up to drift, then slide back for a boost. Tap Item to use the same item as E or X. Kobi rides Lime, a scooter with tighter steering and a lower top speed. The daily course earns one stamp per UTC day for a solo finish. Personal bests stay on the device, separately for each course and mode.
 
 Hookah sends a puff at the nearest chaser. Smokescreen blocks hits for two seconds. Shoko Basakit boosts and clears your view. Arak gives the next racer ahead double vision at the edges. All four use the existing item button.
 
@@ -51,9 +51,9 @@ The original four courses are **Boardwalk** (3.5 km on the promenade), **Street*
 
 ## Tel Aviv vs Jerusalem expansion
 
-The development build adds six courses. Take the rooftop jump above the shuk in **Jerusalem**, descend the Carmel in **Haifa**, dodge taxis on **Rothschild**, race the **Eilat** waterfront, follow the shoreline of the **Dead Sea** or climb from **Tel Aviv to Jerusalem**. Jerusalem keeps racing outside the Kotel plaza and disables weapons and sponsor signs along the overlook.
+The expansion adds six courses. Take the rooftop jump above the shuk in **Jerusalem**, descend the Carmel in **Haifa**, dodge taxis on **Rothschild**, race the **Eilat** waterfront, follow the shoreline of the **Dead Sea** or climb from **Tel Aviv to Jerusalem**. Jerusalem keeps racing outside the Kotel plaza and disables weapons and sponsor signs along the overlook.
 
-Choose any of 16 rides, including an electric bike, delivery scooter, tuk-tuk, electric wheelchair, miniature Sherut and golf cart. In Balagan, press the accelerator as the countdown ends, follow closely to slipstream, hold drift over a jump for a trick and land upright to boost. Look for the green edges of the elevated shortcut. The new pickups are Bamba, flying bourekas, amba, a parking inspector, a burst pipe, pigeons and a honking taxi.
+Choose any of 22 racers and rides, including an electric bike, delivery scooter, tuk-tuk, electric wheelchair, miniature Sherut and golf cart. In Balagan, press the accelerator as the countdown ends, follow closely to slipstream, hold drift over a jump for a trick and land upright to boost. Look for the green edges of the elevated shortcut. The new pickups are Bamba, flying bourekas, amba, a parking inspector, a burst pipe, pigeons and a honking taxi.
 
 **Grand Prix** runs four races with cumulative points. In **Garage & Club**, customize a ride and toggle ghost racing. Daily stamps, a weekly tour, holiday medals and achievements earn XP. At level four, choose Violet GT on an original kart for the winged edition. No purchase changes performance.
 
@@ -112,10 +112,11 @@ Live at https://tayelet.ziplyne.agency/play/, for Chrome and Edge on a computer.
 
 ```bash
 scripts/web/build.sh all                                                 # copy, lighten, build and pack
+LOCAL_WEB_STAGE=1 scripts/web/build.sh stage                              # local checks with cached assets and faster Brotli compression
 CONFIG=Development scripts/web/build.sh cook                             # a build that accepts test switches in the address
 NAMES='C_ D_' scripts/web/build.sh copy light                            # redo some models from the originals
 FRESH=1 scripts/web/build.sh all                                         # after a change to lighten.py; new content is found by itself
-scripts/release/upload.sh ~/Library/Caches/tayelet-racer/web/out/Wasm web/1.4.1    # a new folder for every release
+scripts/release/upload.sh ~/Library/Caches/tayelet-racer/web/out/Wasm web/1.4.2    # a new folder for every release
 cd site && npm test && npm run deploy                               # after pointing PLAY in wrangler.jsonc at that folder
 ```
 
@@ -144,9 +145,21 @@ python3 $T/doctor.py "https://tayelet.ziplyne.agency/play/?nocount=1"           
 - `world/` holds the map data (OpenStreetMap, height survey) and every engine-ready mesh in `world/race/art`.
 - `world/race/source/` holds the generated models the converters read. `scripts/race/props_art.py` turns them into engine meshes at true size.
 - `world/race/moves.json` lists pieces moved off the lane or left out, and `world/race/landmarks/open.json` lists city blocks removed where the real place is open. `scripts/race/clear_check.py` stops if anything still stands in a lane.
-- `unreal/Source/TayeletRacer/Race/` is the game: `KartSim` (physics at 120 steps a second), `Course`, `RaceMode` (race, rivals, camera), `Balagan` (items), `Hands` (keys and sticks to steering), `Net` (races with other people), `Lobby` (their screens), `NaNach`, `Uman`, `RaceHud`, `RaceSound`, `RaceEnvironment` (light and look), `Traffic`.
+- `unreal/Source/TayeletRacer/Race/` is the game: `KartSim` (120 physics ticks a second, each with two integration steps), `Course`, `RaceMode` (race, rivals, camera), `Balagan` (items), `Hands` (keys and sticks to steering), `Net` (races with other people), `Lobby` (their screens), `NaNach`, `Uman`, `RaceHud`, `RaceSound`, `RaceEnvironment` (light and look), `Traffic`.
 
 ## Test
+
+For a full local course check, use an empty log directory. The delayed event replay runs inside each race. The final check requires 80 finishes, two jumps per driver, no recoveries, all 22 items used across the field and no item events in the quiet zone.
+
+```bash
+out="$HOME/Cleanup/Tel-Aviv-Tayelet-Racer/$(date +%F)-course-check"
+for course in boardwalk street mixed uman jerusalem haifa rothschild eilat deadsea intercity; do
+  EXTRA=-RaceEcho scripts/race/drive.sh "$out" "$course"
+done
+python3 scripts/race/check_field.py --all "$out"
+python3 scripts/race/feel/check_passport.py
+scripts/race/feel/run.sh
+```
 
 ```bash
 scripts/race/drive.sh <folder> boardwalk street mixed        # a full computer-driven race on each course, no picture

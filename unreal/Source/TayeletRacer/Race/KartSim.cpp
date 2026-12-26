@@ -17,12 +17,14 @@ namespace Race
     {
         Pose.P = Ground + FVector(0, 0, T.Centre - T.Mass * 9.81f / (4.f * T.Spring) + .012);
         Pose.Q = FQuat(FVector::UpVector, Yaw);
-        Last = Pose; V = W = G = FVector::ZeroVector; RearSpin = 0; SpinOut = Boost = SteerAngle = 0;
+        Last = Pose; V = W = G = FVector::ZeroVector; RearSpin = 0; SpinOut = SpinLeft = Boost = SteerAngle = 0;
+        Rpm = Accel = 0;
         SlideDir = SlideSteer = AirTime = ContactTime = RubTime = PushSide = 0;
         Grace = Reenter = Settle = Recovery = Counter = 0;
         LastTravel = RoadDir = FVector::ZeroVector;
         bReleased = false;
-        for (auto& X : Wheel) { X.Spin = 0; X.Load = 0; }
+        // Contacts belong to the old pose until the next suspension sample.
+        for (auto& X : Wheel) X = FWheel{};
     }
     float FKartSim::SlipAngle() const
     {
@@ -161,7 +163,7 @@ namespace Race
     }
     void FKartSim::Step(float Dt, const FKartInput& In, const FContact (&Contact)[4])
     {
-        Last = Pose; Clock += Dt;
+        Last = Pose;
         const FVector Fwd = Pose.Q.GetForwardVector(), Right = Pose.Q.GetRightVector(), Up = Pose.Q.GetUpVector();
         const FVector Local = Pose.Q.UnrotateVector(V);
         const float Speed = float(FMath::Abs(Local.X));
@@ -182,7 +184,7 @@ namespace Race
         }
         SpinOut = FMath::Max(0.f, SpinOut - Dt); Boost = FMath::Max(0.f, Boost - Dt);
         float RearLoad = 0; int32 Grounded = 0;
-        FVector Point[4], WF[4], WR[4], N[4]; float Vx[4]{}, Vy[4]{}, Mu[4]{}; 
+        FVector Point[4], WF[4], WR[4]; float Vx[4]{}, Vy[4]{}, Mu[4]{};
         for (int32 I = 0; I < 4; ++I)
         {
             auto& X = Wheel[I]; const bool F = I < 2; const float R = F ? T.RadiusF : T.RadiusR;
@@ -203,7 +205,6 @@ namespace Race
             float Fz = T.Spring * Travel + T.Damper * Rate + (Travel > .045f ? 140000.f * (Travel - .045f) : 0.f);
             Fz = FMath::Clamp(Fz, 0.f, T.Mass * 9.81f * 5.f);
             X.Load = Fz; X.bGround = true; X.Surface = C.Surface; ++Grounded;
-            N[I] = C.Normal;
             float A = 0;
             if (F) { const float Inner = (SteerAngle > 0) == ((I & 1) == 1) ? 1.10f : .92f; A = SteerAngle * Inner; }
             X.Steer = A;
@@ -321,7 +322,6 @@ namespace Race
         Pose.P += V * Dt;
         const FQuat D(W.X * Dt * .5, W.Y * Dt * .5, W.Z * Dt * .5, 0);
         FQuat Q = Pose.Q + D * Pose.Q; Q.Normalize(); Pose.Q = Q;
-        for (int32 I = 0; I < 4; ++I) Wheel[I].Hub = Pose.P + Pose.Q.RotateVector(Mount(I) + FVector(0, 0, Wheel[I].Drop));
         const float Engine = FMath::Clamp(AxleV / T.TopSpeed, 0.f, 1.3f);
         const float Want = FMath::Max(1900.f + 1500.f * In.Throttle, 2100.f + Engine * 9400.f);
         Rpm += (Want - Rpm) * FMath::Min(1.f, Dt * 9.f);

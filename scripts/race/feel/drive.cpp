@@ -108,9 +108,19 @@ struct Drive
         s.Impulse(-n*into*1.18*s.T.Mass*.80-t.GetSafeNormal()*min(t.Size()*.5,-into*.16)*s.T.Mass,at,.16f);
         if (-into>1.2) Bump=max(Bump,float(-into));
     }
-    void Frame(int key=0,bool hand=false,int gas=1,int brake=0)
+    void Frame(int key=0,bool hand=false,int gas=1,int brake=0,bool originalKeys=false)
     {
+        const float previous=Hands.Wheel;
         auto in=Hands.Read({float(key),0,float(gas),float(brake),hand},Kart,Dt);
+        // Replay the pre-24a92c8 digital ramp against today's physics too.
+        // Only the non-slide wind-on rate changed for Simulation.
+        if (originalKeys && key && !hand && key*previous>=0)
+        {
+            float quick=clamp((Kart.Forward()-6.f)/16.f,0.f,1.f);
+            float want=key*FMath::Lerp(1.f,.62f,quick);
+            float step=FMath::Lerp(3.4f,1.7f,quick)*Dt;
+            in.Steer=Hands.Wheel=previous+clamp(want-previous,-step,step);
+        }
         in.Road=Kart.V.Size2D()>2 ? float(Turn(Kart.V,X.Dir)) : 0.f;
         Bump=0; Touch=false;
         for (int tick=0;tick<2;tick++)
@@ -137,7 +147,26 @@ struct Drive
     void Reach(double speed) { for (int i=0;i<900 && Speed()<speed;i++) Frame(); }
 };
 
-void Simulation(const char* file)
+// A recovered kart must behave like a new placement before the next tire
+// sample. Items and landing rewards read Airborne(), even between steps.
+bool Recovery()
+{
+    for (bool arcade : {false,true})
+    {
+        Drive d(arcade);
+        d.Reach(16);
+        d.Frame(1,true);
+        auto& k=d.Kart;
+        if (k.Airborne() || k.Rpm<3000) return false;
+        k.Place(V(8,2,1),.3f);
+        if (!k.Airborne() || k.Rpm!=0 || k.Accel!=0 || k.SlideDir || k.Boost) return false;
+        for (const auto& wheel : k.Wheel)
+            if (wheel.Spin || wheel.Drop || wheel.Steer || wheel.Slip || wheel.Side || wheel.Load) return false;
+    }
+    return true;
+}
+
+void Simulation(const char* file,bool originalKeys)
 {
     FILE* out=fopen(file,"wb");
     if (!out) abort();
@@ -147,7 +176,7 @@ void Simulation(const char* file)
         for (int i=0;i<900;i++)
         {
             if (i==690) k.Impulse(V(-400,300*side,0),k.Pose.P+V(.35,0,0),.2f);
-            d.Frame(i<420?0:i<530?side:i<550?-side:0,slide && i>=420 && i<550,i<760,i>=760);
+            d.Frame(i<420?0:i<530?side:i<550?-side:0,slide && i>=420 && i<550,i<760,i>=760,originalKeys);
             auto& p=k.Pose;
             double state[]={p.P.X,p.P.Y,p.P.Z,p.Q.X,p.Q.Y,p.Q.Z,p.Q.W,k.V.X,k.V.Y,k.V.Z,
                             k.W.X,k.W.Y,k.W.Z,k.SteerAngle,k.Boost,d.Slide,d.Won,d.Hands.Wheel};
@@ -279,8 +308,10 @@ void Lap(const Course& c,int seed,bool slides)
 
 int main(int argc,char** argv)
 {
-    if (argc!=2) return 1;
-    Simulation(argv[1]);
+    if (argc!=2 && argc!=3) return 1;
+    if (!Recovery()) { fprintf(stderr,"Stale kart state after recovery\n"); return 1; }
+    Simulation(argv[1],false);
+    if (argc==3) Simulation(argv[2],true);
     Pad();
     int n;
     while (scanf("%d",&n)==1)
@@ -288,4 +319,5 @@ int main(int argc,char** argv)
         Course c(n);
         for (int seed : {17,83,293}) for (bool slide : {false,true}) Lap(c,seed,slide);
     }
+    return 0;
 }

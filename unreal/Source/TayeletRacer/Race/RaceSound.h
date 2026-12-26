@@ -1,6 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "DialogueMix.h"
 #include "RaceSound.generated.h"
 
 class UAudioComponent; class USoundWave; class USoundAttenuation; class ARaceMode; class AKart;
@@ -19,6 +20,7 @@ public:
     void Voice(const AKart& K, const TCHAR* Kind);
     void Music(FName What);
     float MusicLevel = .75f, SoundLevel = 1.f;
+    Race::FDialogueMix Dialogue;
 private:
     void CityScore();
     int32 LastBeat=-1;

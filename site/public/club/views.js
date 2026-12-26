@@ -4,6 +4,18 @@ const rides = ["Savta Shosh", "Shuki the Lifeguard", "Avi Style", "Motti Falafel
 const portraits = ["savta", "shuki", "avi", "motti", "gila", "dudu", "noga", "kobi", "simcha", "kobi", "noga", "kobi", "motti", "gila", "shuki", "savta",
   "eisenkot", "netanyahu", "bennett", "liberman", "golan", "bengvir"];
 const scopes = { all: "Global", friends: "Friends", week: "Weekly", ranked: "Ranked" };
+export function boardSelection(query) {
+  const scope = query.get("scope");
+  return {
+    course: /^\d$/.test(query.get("course")) ? Number(query.get("course")) : 0,
+    items: query.get("items") !== "0",
+    scope: Object.hasOwn(scopes, scope) ? scope : "all",
+  };
+}
+
+export function boardParams({course,items,scope}) {
+  return new URLSearchParams({course,items:+items,scope});
+}
 const encode = encodeURIComponent;
 const mode = items => items ? "Balagan" : "Simulation";
 const race = row => `${courses[row.course]} · ${mode(row.items)}`;
@@ -57,7 +69,7 @@ export function board(state, data, signedOut = false) {
       ${signedOut ? welcome() : `
       ${scope === "friends" ? '<a class="text" href="#profile">Manage Friends</a>' : ""}
       <div id="times" aria-live="polite">${data ? results(data.rows, scope) : '<p role="status">Loading standings…</p>'}</div>
-      <div class="actions"><a class="go" href="${ranked ? "/play/" : escape(playLink(state))}">${ranked ? "Play Online" : "Race Now"}</a>
+      <div class="actions"><a class="go" href="${ranked ? "/play/" : escape(playLink(state))}">${ranked ? "Play Online" : "Race " + courses[state.course]}</a>
       <button data-action="refresh">Refresh</button></div>`}
     </article>
     ${signedOut ? "" : `<aside class="derby">

@@ -3,16 +3,20 @@ import * as ui from "./views.js";
 import { replay } from "./ghost.js";
 
 const view = document.querySelector("#view");
-const query = new URLSearchParams(location.search);
-const selection = {
-  course: /^\d$/.test(query.get("course")) ? Number(query.get("course")) : 0,
-  items: query.get("items") !== "0", scope:"all",
-};
+const query = () => new URLSearchParams(location.search);
+const selection = ui.boardSelection(query());
+let shownUrl = location.href;
+function updateBoard() {
+  // Keep refresh and copied links in sync without adding a history entry for every filter.
+  history.replaceState(history.state, "", "?" + ui.boardParams(selection) + "#boards");
+  shownUrl = location.href;
+  load();
+}
 let reader, busy = false, expiry;
 const invites = new Map();
 function page() {
   const route = location.hash.slice(1);
-  if (!route && query.has("challenge")) return "challenge";
+  if (!route && query().has("challenge")) return "challenge";
   return ["profile","tournaments","partners","stats"].includes(route) || route.startsWith("office/") ? route : "boards";
 }
 const validId = id => /^[a-f0-9]{16}$/.test(id);
@@ -54,7 +58,7 @@ async function load() {
   try {
     if (route === "stats") show(ui.dashboard(await read("stats")));
     else if (route === "challenge") {
-      const id = query.get("challenge");
+      const id = query().get("challenge");
       if (!validId(id)) throw new Error("This challenge link is incomplete. Ask for a new link.");
       const data = await read("challenge/" + id);
       if (signal.aborted) return;
@@ -67,7 +71,7 @@ async function load() {
     } else if (route === "tournaments") show(ui.tournaments(await read("me",true),selection));
     else if (route === "profile") show(ui.profile(await read("me",true)));
     else {
-      const params = new URLSearchParams({course:selection.course,items:+selection.items,scope:selection.scope});
+      const params = ui.boardParams(selection);
       const data = await read("board?" + params,selection.scope === "friends");
       if (signal.aborted) return;
       const filled = document.createElement("div");
@@ -80,6 +84,10 @@ async function load() {
     }
   } catch (error) {
     if (signal.aborted) return;
+    if (!token() && (office || route === "profile" || route === "tournaments" || (isBoard && selection.scope === "friends"))) {
+      show(isBoard ? ui.board(selection,null,true) : ui.welcome());
+      return message(view,reason(error));
+    }
     if (isBoard) {
       const times = view.querySelector("#times");
       times.replaceChildren();
@@ -121,7 +129,7 @@ async function act(button, action, data = {}) {
   try {
     if (action === "share") {
       const url = new URL("/club/",location.origin);
-      url.searchParams.set("challenge",query.get("challenge"));
+      url.searchParams.set("challenge",query().get("challenge"));
       if (navigator.share) {
         try { await navigator.share({title:"Beat My Time · Tayelet Racer",url:url.href}); return; }
         catch (error) { if (error.name === "AbortError") return; }
@@ -176,7 +184,7 @@ view.addEventListener("click",event => {
   const button = event.target.closest("button");
   if (!button) return;
   const {scope,action,remove,copy} = button.dataset;
-  if (scope && scope !== selection.scope) { selection.scope = scope; load(); }
+  if (scope && scope !== selection.scope) { selection.scope = scope; updateBoard(); }
   if (action) act(button,action);
   if (remove) act(button,"friend",{id:remove,remove:true});
   if (copy) act(button,"copy");
@@ -185,12 +193,19 @@ view.addEventListener("change",event => {
   if (!event.target.matches(".filters select") || event.target.form) return;
   if (event.target.name === "course") selection.course = +event.target.value;
   else selection.items = event.target.value === "1";
-  load();
+  updateBoard();
 });
-window.addEventListener("hashchange",() => {
+// Back can change both the query and the tab, in which case the browser may
+// send only popstate. A plain tab change can send both events for one URL.
+function navigate() {
+  if (shownUrl === location.href) return;
+  shownUrl = location.href;
+  Object.assign(selection, ui.boardSelection(query()));
   document.querySelector("main").scrollTop = 0;
   load();
-});
+}
+window.addEventListener("popstate",navigate);
+window.addEventListener("hashchange",navigate);
 window.addEventListener("storage",event => {
   if (event.key === key || !event.key) { invites.clear(); load(); }
 });

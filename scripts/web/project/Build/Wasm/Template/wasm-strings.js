@@ -24,7 +24,13 @@ document.body.append(credit);
 // Retry keeps the exact URL. Sharing uses the short invitation, without diagnostic flags.
 function shareRace() {
   const button = document.createElement("button");
-  const url = new URL(invited ? `/r/${room}` : room === "new" ? "/play/?room=new" : "/", location.href).href;
+  const race = new URLSearchParams();
+  const query = new URLSearchParams(location.search);
+  for (const key of ["challenge", "office", "course", "items"]) {
+    if (query.has(key)) race.set(key, query.get(key));
+  }
+  const path = invited ? `/r/${room}` : room === "new" ? "/play/?room=new" : race.size ? `/play/?${race}` : "/";
+  const url = new URL(path, location.href).href;
   button.type = "button";
   button.textContent = navigator.share ? "Send to My Computer" : "Copy Link";
   button.addEventListener("click", async event => {
@@ -130,15 +136,16 @@ if (invited || room === "new") {
   const line = document.querySelector("#shell .invite"), say = (t) => { line.textContent = t; line.hidden = false; };
   if (!invited) say("Your race opens when the game starts"); else {
     say("You’re invited to a race");
-    const look = () => fetch(`/api/rooms/${room}?v=2`).then(async (r) => {
-      if (r.status === 404) { Object.values(window.ueStrings)[0]["Ready: click to play"] = playLabel; if (cover() === "click") at("progress-text").textContent = playLabel; return say("This race has closed"); }
+    const look = () => fetch(`/api/rooms/${room}?v=2`, {signal: AbortSignal.timeout(10000)}).then(async (r) => {
+      if (r.status === 404) { clearInterval(again); Object.values(window.ueStrings)[0]["Ready: click to play"] = playLabel; if (cover() === "click") at("progress-text").textContent = playLabel; return say("This race has closed"); }
       const n = r.ok ? (await r.json()).players : 0; if (n > 0) say(n === 1 ? "1 person is waiting for you" : `${n} people are waiting for you`);
     }).catch(() => {});
     let checks = 1;
-    look(); const again = setInterval(() => {
+    const again = setInterval(() => {
       if (/lifted|ended|failed/.test(cover()) || checks >= 30) clearInterval(again);
       else if (!document.hidden) { ++checks; look(); }
     }, 20000);
+    look();
   }
 }
 

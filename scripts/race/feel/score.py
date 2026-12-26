@@ -8,11 +8,14 @@ from pathlib import Path
 from statistics import mean
 import subprocess
 import sys
+import tempfile
 
 # The bands are this game's own: what a held slide, its three rewards and a recovery should measure at its speeds
 # (31.5 m/s, KartSim.h) and road widths (courses.json). Rewards come at about .81, 1.73 and 2.64 s of tight sliding and last
 # .3 to 3 s. Controls are read 60 times a second, as in the game.
 BASE = "799d757b64d370b788235f7ce2f16c0ce4602c0243d2dad13f49f6c9871cd27e"
+# Recorded at 68e7322 with the quicker keys introduced in 24a92c8.
+QUICK_KEYS = "d910bafc4ed63350d4f32af2f8f05a3b6073fed018ddc3626173f76ea516cc1c"
 Frame = namedtuple("Frame", "speed slip yaw angle won boost forward")
 traces = defaultdict(list)
 laps = []
@@ -36,7 +39,13 @@ def run():
             values.append(int(road[int(i * (len(road)-1)/(n-1))] > .5))
             data.append(" ".join(map(str, values)))
     fingerprint = exe.with_name("simulation")
-    output = subprocess.check_output([exe, fingerprint], text=True, input="\n".join(data)+"\n")
+    original = exe.with_name("original-keys")
+    # The driver emits the pad traces before reading any courses. With two
+    # full pipes, macOS can block both processes in write() indefinitely.
+    with tempfile.TemporaryFile(mode="w+", dir=exe.parent) as survey_input:
+        survey_input.write("\n".join(data)+"\n")
+        survey_input.seek(0)
+        output = subprocess.check_output([exe, fingerprint, original], text=True, stdin=survey_input)
     for line in output.splitlines():
         key, *args = line.split()
         if key == "lap":
@@ -52,7 +61,7 @@ def run():
             traces[key, v, side, duration].append(frame)
     if not names or len(laps) != 6*len(names):
         raise ValueError("Incomplete survey runs")
-    return hashlib.sha256(fingerprint.read_bytes()).hexdigest()
+    return hashlib.sha256(fingerprint.read_bytes()).hexdigest(), hashlib.sha256(original.read_bytes()).hexdigest()
 
 
 def band(x, low, high, fade):
@@ -188,7 +197,8 @@ def courses():
     row("Clean runs",sum(x==1 for x in clean),f"{len(clean)}/{len(clean)}, <=2 hits + 0.6 s/km",8,mean(clean))
 
 
-fingerprint = run()
+fingerprint, original = run()
+matched = original == BASE and fingerprint == QUICK_KEYS
 hold, entry, control = drifting()
 bad = rewards()
 handling()
@@ -210,7 +220,8 @@ print(f"{'Measure':24} {'Value':>16}  {'Target':32} Points   ({', '.join(dict.fr
 for r in rows:
     print(f"{r['measure']:24} {str(r['value']):>16}  {r['target']:32} {r['points']:5.2f}/{r['maximum']}")
 print(f"Total {total:.2f}/100   raw {raw:.2f}   caps {caps}")
-print("Simulation",fingerprint,"MATCH" if fingerprint==BASE else "CHANGED")
-print(json.dumps(dict(total=total,raw=raw,caps=caps,simulation=fingerprint,simulation_match=fingerprint==BASE,
+print("Original keys",original,"MATCH" if original==BASE else "CHANGED")
+print("Simulation",fingerprint,"MATCH" if fingerprint==QUICK_KEYS else "CHANGED")
+print(json.dumps(dict(total=total,raw=raw,caps=caps,simulation=fingerprint,original_keys=original,simulation_match=matched,
                       measures=rows,laps=laps),allow_nan=False))
-sys.exit(0 if fingerprint==BASE else 1)
+sys.exit(0 if matched else 1)

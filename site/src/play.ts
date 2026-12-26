@@ -24,19 +24,29 @@ export async function play(request: Request, env: Env) {
   if (name === "index.html") headers.set("Content-Security-Policy", "frame-ancestors 'none'");
   const key = `web/${env.PLAY}/${name}`, range = request.headers.has("Range"), head = request.method === "HEAD", known = request.headers.get("If-None-Match");
   const takes = String((request.cf as { clientAcceptEncoding?: string } | undefined)?.clientAcceptEncoding ?? request.headers.get("Accept-Encoding") ?? "");
+  // A returning player can validate a large binary without opening its body.
+  // Match the selected representation only. Byte offsets always refer to raw data.
+  const validator = !range && known?.match(/^(?:W\/)?"([^"]+)"$/)?.[1];
+  const read = (path: string) => {
+    if (head || (!range && known === "*")) return env.FILES.head(path);
+    if (validator) return env.FILES.get(path, { onlyIf: { etagDoesNotMatch: validator } });
+    return env.FILES.get(path, range ? { range: request.headers } : {});
+  };
+  const fresh = (file: R2Object) => !range && (known === "*" ||
+    known?.split(",").some(tag => tag.trim().replace(/^W\//, "") === file.httpEtag));
   if (!range) headers.set("Vary", "Accept-Encoding");
   if (!range && /(^|[\s,])br\s*(,|$|;\s*q=(1|0?\.\d*[1-9]))/.test(takes)) {
-    const packed = head ? await env.FILES.head(`${key}.br`) : await env.FILES.get(`${key}.br`);
+    const packed = await read(`${key}.br`);
     if (packed) {
       headers.set("Content-Encoding", "br"); headers.set("ETag", packed.httpEtag);
-      if (known === packed.httpEtag) return new Response(null, { status: 304, headers });
+      if (fresh(packed)) return new Response(null, { status: 304, headers });
       return new Response(head ? null : (packed as R2ObjectBody).body, { headers, encodeBody: "manual" });
     }
   }
-  const file = head ? await env.FILES.head(key) : await env.FILES.get(key, range ? { range: request.headers } : {});
+  const file = await read(key);
   if (!file) return new Response(null, { status: 404, headers });
   headers.set("ETag", file.httpEtag);
-  if (!range && known === file.httpEtag) return new Response(null, { status: 304, headers });
+  if (fresh(file)) return new Response(null, { status: 304, headers });
   if (range && !head && file.range) {
     const r = file.range as { offset?: number; length?: number; suffix?: number }, from = r.offset ?? file.size - (r.suffix ?? 0), size = r.length ?? file.size - from;
     headers.set("Content-Range", `bytes ${from}-${from + size - 1}/${file.size}`); headers.set("Content-Length", String(size));

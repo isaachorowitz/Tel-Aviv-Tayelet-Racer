@@ -263,7 +263,7 @@ void ARaceMode::Recover(AKart& K, const TCHAR* Why)
     float Side = 0, Far = -1;
     for (float T : {0.f, -1.8f, 1.8f}) { if (Bypass.Inside(Back, T)) continue; float Near = 99; for (const auto& O : Karts) if (O != &K) Near = FMath::Min(Near, float(FVector::Dist(O->Sim.Pose.P, X.P + X.Right * T))); if (Near > Far + .5f) { Far = Near; Side = T; } }
     K.Sim.Place(Ground(X.P + X.Right * Side), FMath::Atan2(X.Dir.Y, X.Dir.X)); K.Sim.V = X.Dir * 5.;
-    Tourney.Drivers[Karts.IndexOfByKey(&K)].bLane=false;
+    Tourney.Drivers[Karts.IndexOfByKey(&K)].Recover();
     K.Stuck = K.Wrong = K.Off = K.Idle = 0; K.Gained = K.Along; K.Ghost = 2.2f; ++K.Resets;
     if (K.bPlayer) bCut = true;
 }

@@ -547,23 +547,23 @@ void ABalagan::Pick(AKart& K, int32 I, float Dt)
 {
     // The whole way since the last picture counts, or a slow computer would jump over things. A kart put back on the road has not driven there.
     const FVector To(K.Sim.Pose.P.X, K.Sim.Pose.P.Y, 0); FVector From = Hands[I].bFrom ? Hands[I].From : To; if (FVector::DistSquared(From, To) > 64) From = To; Hands[I].From = To; Hands[I].bFrom = true;
-    auto Touches = [&](const FVector& P, double Reach) { return FMath::PointDistToSegmentSquared(FVector(P.X, P.Y, 0), From, To) <= Reach * Reach; };
+    auto DistanceSquared = [&](const FVector& P) { return FMath::PointDistToSegmentSquared(FVector(P.X, P.Y, 0), From, To); };
     if (K.bDone || Quiet(Mode->Course(), K.Along)) { Flush(I); return; }
     auto& H = Hands[I]; if (H.Mask && (H.Since += Dt) > .3f) Flush(I); H.Combo = FMath::Max(0.f, H.Combo - Dt); if (H.Combo <= 0) H.Streak = 0;
-    for (int32 J = 0; J < Boxes.Num(); ++J)
+    // A computer driver with full hands leaves the row for another racer.
+    const int32 Picked = K.Item >= 0 && !K.bPlayer ? -1 : H.Coolers.Pick(Boxes, K.Along, K.bPlayer ? 1.3 : 1.12, DistanceSquared);
+    if (Picked >= 0)
     {
-        auto& B = Boxes[J]; if (B.Back > 0 || FMath::Abs(K.Along - B.Along) > 10 || !Touches(B.P, K.bPlayer ? 1.3 : 1.12)) continue;   // for a person, wherever the kart and the cooler are seen to touch
-        if (K.Item >= 0 && !K.bPlayer) continue;   // a computer driver with full hands leaves it for the others
         if (K.Item >= 0 && K.ItemRoll <= 0) { ++Kept; Mode->Say(TEXT("ידיים מלאות"), TEXT("Use your item first"), 1.f, FLinearColor(.72f, .76f, .82f)); }   // it still bursts: driving through one always does something
         if (K.Item < 0) { K.Item = int32(Roll(K)); K.ItemRoll = K.bPlayer ? .58f : .3f; K.UseIn = Dice.FRandRange(3.f, 7.f); }
-        FEvent E; E.Kind = FEvent::Box; E.Kart = uint8(I); E.Id = uint16(J); Send(E); Open(E, 0);
+        FEvent E; E.Kind = FEvent::Box; E.Kart = uint8(I); E.Id = uint16(Picked); Send(E); Open(E, 0);
     }
     for (int32 J = 0; J < Field.Runs.Num(); ++J)
     {
         const auto& R = Field.Runs[J]; if (K.Along < R.From - 2 || K.Along > R.To + 10) continue;
         for (int32 N = 0; N < R.Num; ++N)
         {
-            auto& B = Field.Beans[R.First + N]; if (B.Back > 0 || Quiet(Mode->Course(), B.Along) || !Touches(B.P, 1)) continue;
+            auto& B = Field.Beans[R.First + N]; if (B.Back > 0 || Quiet(Mode->Course(), B.Along) || DistanceSquared(B.P) > 1) continue;
             if (H.Mask && H.Run != J) Flush(I); if (!H.Mask) { H.Run = J; H.Since = 0; } H.Mask |= 1 << N; B.Back = BeanRest; ++Eaten; K.Beans = FMath::Min(10, K.Beans + (B.bGold ? 3 : 1)); H.Combo = 1.6f; ++H.Streak;
             Mode->Effects->Bits(EBit::Chickpea, B.P, K.Sim.V * .8, B.bGold ? 9 : 4, 2.6f, .7f, float(B.P.Z) - .4f); if (B.bGold) Mode->Effects->Bits(EBit::Spark, B.P, K.Sim.V * .8, 10, 3.f); else Mode->Effects->Puff(B.P, K.Sim.V * .8, .16f, .3f, FLinearColor(1.f, .80f, .42f), .5f);
             // Each one in a row sounds a step higher up a major scale.

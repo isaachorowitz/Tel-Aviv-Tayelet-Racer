@@ -29,6 +29,18 @@ if "return 'text/css'" not in source:
 # for deployment tools without requiring another request on the startup path.
 page=root/'index.html'
 html=page.read_text()
+# A direct room or challenge link can be the very first visit from an iPad.
+# Run the same device check as the home page before the engine or its preloads.
+# Inline it here so a desktop launch needs no additional request.
+device=Path(__file__).resolve().parents[2]/'site/public/device.js'
+start='<script data-racer-device>'
+if start in html:
+    before,after=html.split(start,1)
+    html=before+after.split('</script>',1)[1]
+charset='<meta charset="utf-8">'
+if html.count(charset)!=1 or html.index(charset)>html.index('<script'):
+    raise ValueError('Check device detection order in the new Wasm template')
+html=html.replace(charset,charset+start+device.read_text()+'</script>',1)
 # Load the cover before first paint, including when the GPU check fails.
 tags=['<link rel="stylesheet" href="shell/cover.css">', '<script defer src="shell/audience.js" data-full-game></script>']
 if (root/'wasm-texture-sets.json').exists():
@@ -36,7 +48,9 @@ if (root/'wasm-texture-sets.json').exists():
 missing=[tag for tag in tags if tag not in html]
 if missing:
     if '</head>' not in html: raise ValueError('Missing page head')
-    page.write_text(html.replace('</head>','\n'.join(missing)+'\n</head>',1))
+    html=html.replace('</head>','\n'.join(missing)+'\n</head>',1)
+if html!=page.read_text():
+    page.write_text(html)
     refresh(page)
 for name in ('wasm-manifest.json','wasm-cache.json'):
     f=root/name;text=f.read_text();rows=json.loads(text)

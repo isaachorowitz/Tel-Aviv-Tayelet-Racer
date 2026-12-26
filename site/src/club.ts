@@ -75,7 +75,12 @@ async function read(request: Request) {
     length += value.length;
   }
   if (!length) return {};
-  const body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, length)));
+  let body: unknown;
+  try {
+    body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, length)));
+  } catch {
+    throw new Rejected(400, "Invalid request");
+  }
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new Rejected(400, "Expected an object");
   return body as Record<string, unknown>;
 }
@@ -100,8 +105,11 @@ export async function club(request: Request, env: Env, path: string) {
     const body: Record<string, unknown> = post ? await read(request) : {};
     if (path === "board") {
       const q = url.searchParams, course = q.get("course") ?? "0", items = q.get("items") ?? "1";
-      if (!/^[0-9]$/.test(course) || !/^[01]$/.test(items)) return json({ error: "Invalid board" }, 400);
-      Object.assign(body, { course: Number(course), items: items === "1", scope: q.get("scope") ?? "all" });
+      const scope = q.get("scope") ?? "all";
+      if (!/^[0-9]$/.test(course) || !/^[01]$/.test(items) || !["all", "week", "friends", "ranked"].includes(scope))
+        return json({ error: "Invalid board" }, 400);
+      if (scope === "friends" && !token) return json({ error: "Sign in again" }, 401);
+      Object.assign(body, { course: Number(course), items: items === "1", scope });
     }
     const auth = await credentials(path, token, body.code);
     delete body.code;
@@ -109,7 +117,6 @@ export async function club(request: Request, env: Env, path: string) {
     return new Response(result.body, { status: result.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof Rejected) return json({ error: error.message }, error.status);
-    if (error instanceof SyntaxError || error instanceof TypeError) return json({ error: "Invalid request" }, 400);
     return offline();
   }
 }

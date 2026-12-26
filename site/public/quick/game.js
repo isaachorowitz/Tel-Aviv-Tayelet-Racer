@@ -24,13 +24,19 @@ let profile = { course: 0, ride: 0, xp: 0, wins: 0, finishes: 0, best: {}, audio
 let temporary = false;
 try {
   const saved = JSON.parse(window.quickSave || android?.load() || localStorage.getItem(key) || "null");
-  if (
-    saved &&
-    saved.best &&
-    typeof saved.best === "object" &&
-    [saved.xp, saved.wins, saved.finishes].every((n) => Number.isSafeInteger(n) && n >= 0)
-  )
-    profile = saved;
+  if (saved && typeof saved === "object") {
+    // Recover valid records independently. Bad values must never turn into
+    // NaN (or an unbeatable negative time) on the next finish.
+    for (const name of ["course", "ride", "xp", "wins", "finishes"]) {
+      if (Number.isSafeInteger(saved[name]) && saved[name] >= 0) profile[name] = saved[name];
+    }
+    profile.wins = Math.min(profile.wins, profile.finishes);
+    if (typeof saved.audio === "boolean") profile.audio = saved.audio;
+    courses.forEach((_, i) => {
+      const time = saved.best?.[i];
+      if (Number.isFinite(time) && time > 0) profile.best[i] = time;
+    });
+  }
 } catch {
   temporary = true;
 }
@@ -52,6 +58,7 @@ let r,
   touches = new Map(),
   padX = 0,
   padDrift = false,
+  driftTap = false,
   buttons = [],
   last = 0,
   accumulator = 0,
@@ -70,11 +77,11 @@ function enableSound() {
       engine.start();
       samples = raceSound(audio);
     }
-    if (audio.state === "suspended") audio.resume().catch(() => {});
+    if (audio.state === "suspended" || audio.state === "interrupted") audio.resume().catch(() => {});
   } catch {}
 }
 function tone(frequency, duration = 0.12) {
-  if (!audio || !profile.audio) return;
+  if (!audio || !profile.audio || (mode === "garage" && audio.state !== "running")) return;
   if (samples?.cue(frequency, r)) return;
   const osc = audio.createOscillator(),
     vol = audio.createGain(),
@@ -92,12 +99,14 @@ function clearInput() {
   touches.clear();
   padX = 0;
   padDrift = false;
+  driftTap = false;
   for (const el of document.querySelectorAll(".down")) el.classList.remove("down");
   if (gain) gain.gain.value = 0;
   samples?.stop();
 }
 function setMode(value) {
   mode = value;
+  rendered = -Infinity;
   clearInput();
   last = 0;
   accumulator = 0;
@@ -124,7 +133,6 @@ function garage() {
   text("wins", temporary ? "Session only" : countLabel(profile.wins, "win") + " · " + profile.xp + " XP");
   text("audio", profile.audio ? "Sound On" : "Sound Off");
   $("audio").setAttribute("aria-pressed", String(profile.audio));
-  rendered = -Infinity;
 }
 function select(key, index) {
   profile[key] = index;
@@ -140,6 +148,7 @@ function dialog(state, title, primary, action, secondary, back) {
   setMode(state);
   text("title", title);
   $("sheet").replaceChildren();
+  $("sheet").scrollTop = 0;
   text("primary", primary);
   $("primary").onclick = action;
   $("secondary").hidden = !secondary;
@@ -160,6 +169,13 @@ function picker(key) {
     vehicle ? name + " · " + vehicle : name);
   labels.forEach((label, i) => {
     const b = add("button", label);
+    if (!isCity) {
+      const face = document.createElement("img");
+      face.alt = "";
+      face.src = "racers/" + rides[i][1] + ".webp";
+      b.className = "rider-choice";
+      b.append(face);
+    }
     b.onclick = () => select(key, i);
     b.setAttribute("aria-pressed", String(i === profile[key]));
   });
@@ -188,7 +204,7 @@ $("help").onclick = () => {
   );
   add("p", "Tap Drift in midair over Jerusalem’s rooftops. Land clear of the rails for a boost.");
   add("p", "Stars earn XP. Every 100 XP adds a level. Gold kart trim unlocks at levels 2 and 3.");
-  add("p", "Demo records stay on this phone.");
+  add("p", temporary ? "Records last for this session." : "Demo records stay on this device.");
 };
 function start() {
   enableSound();
@@ -214,10 +230,10 @@ function pause() {
     garage,
   );
   add("p", r.route.title + " · " + format(r.time));
+  add("button", "Restart Race").onclick = start;
   if (audio) audio.suspend().catch(() => {});
 }
 $("pause").onclick = pause;
-window.quickPause = pause;
 window.quickBack = () => {
   if (mode === "garage") return false;
   if (mode === "race") pause();
@@ -268,30 +284,38 @@ async function share() {
 }
 const toComputer = (button) => sendOut(button, "Play the full Tayelet Racer on a computer.", webRoot + "/");
 async function sendOut(button, message, url) {
-  if (nativeIOS) {
-    nativeIOS.postMessage({ type: "share", data: message + " " + url });
-    return;
-  }
-  if (android) {
-    android.share(message + " " + url);
-    return;
-  }
   try {
+    if (nativeIOS) {
+      nativeIOS.postMessage({ type: "share", data: message + " " + url });
+      return;
+    }
+    if (android) {
+      android.share(message + " " + url);
+      return;
+    }
     if (navigator.share) {
       await navigator.share({ text: message, url });
       return;
     }
-    await navigator.clipboard.writeText(message + " " + url);
-    button.textContent = "Link Copied";
   } catch (e) {
-    if (e.name !== "AbortError") {
-      const field = document.createElement("input");
-      field.readOnly = true;
-      field.value = url;
-      field.setAttribute("aria-label", "Race link");
-      (button.closest("button") || button).replaceWith(field);
-      field.select();
-    }
+    if (e.name === "AbortError") return;
+  }
+  try {
+    await navigator.clipboard.writeText(message + " " + url);
+    const label = button.textContent;
+    if (label === "Link Copied") return;
+    button.textContent = "Link Copied";
+    setTimeout(() => { button.textContent = label; }, 2000);
+  } catch {
+    if (!button.isConnected || !["garage", "finish"].includes(mode)) return;
+    if (mode === "garage") dialog("help", "Copy Game Link", "Done", garage);
+    let field = $("sheet").querySelector("input");
+    if (!field) field = add("input", "");
+    field.readOnly = true;
+    field.value = url;
+    field.setAttribute("aria-label", "Game link");
+    field.focus();
+    field.select();
   }
 }
 function finish() {
@@ -305,7 +329,7 @@ function finish() {
   add("b", (result.record ? "Personal best · " : "") + "+" + result.xp + " XP");
   add("p", countLabel(r.stars, "star") + " · " + countLabel(r.drifts, "drift") + " · Level " + (level() + 1));
   if (temporary) add("p", "Storage unavailable. Progress lasts for this session.");
-  add("p", "This is just a demo. The full game is on your computer.");
+  add("p", "Phone demo · Play the full game on a computer.");
   const computer = add("button", "Send to My Computer");
   computer.onclick = () => toComputer(computer);
   const shareButton = add("button", "Share Race");
@@ -316,25 +340,41 @@ function item() {
   if (mode === "race" && startIn <= 0) useItem(r);
 }
 $("item").onclick = item;
+function touch(pointer, id) {
+  const before = touches.get(pointer);
+  if (before === id) return;
+  if (id) touches.set(pointer, id);
+  else touches.delete(pointer);
+  if (before && ![...touches.values()].includes(before)) $(before).classList.remove("down");
+  if (id) $(id).classList.add("down");
+}
 for (const id of ["left", "right", "drift"]) {
   const el = $(id);
   el.onpointerdown = (e) => {
+    if (mode !== "race" || e.button !== 0) return;
     e.preventDefault();
     el.setPointerCapture(e.pointerId);
-    touches.set(e.pointerId, id);
-    el.classList.add("down");
+    touch(e.pointerId, id);
+    if (id === "drift" && r.air) driftTap = true;
+  };
+  el.onpointermove = (e) => {
+    if (id === "drift" || !touches.has(e.pointerId)) return;
+    const target = document.elementFromPoint(e.clientX, e.clientY)?.id;
+    if (target === "left" || target === "right") touch(e.pointerId, target);
   };
   el.onlostpointercapture =
     el.onpointercancel =
     el.onpointerup =
-      (e) => {
-        touches.delete(e.pointerId);
-        if (![...touches.values()].includes(id)) el.classList.remove("down");
-      };
+      (e) => touch(e.pointerId, null);
   el.oncontextmenu = (e) => e.preventDefault();
 }
 document.addEventListener("keydown", (e) => {
   if (e.altKey || e.metaKey || e.ctrlKey) return;
+  // A held drift key must not activate a newly focused dialog button.
+  if (e.repeat && (e.code === "Space" || e.code === "Enter")) {
+    e.preventDefault();
+    return;
+  }
   if (e.code === "Escape") {
     if (!e.repeat) window.quickBack();
     return;
@@ -343,28 +383,48 @@ document.addEventListener("keydown", (e) => {
     start();
     return;
   }
+  if (mode === "paused" && e.code === "KeyP" && !e.repeat) {
+    $("primary").click();
+    return;
+  }
   if (mode !== "race") return;
   if (["Space", "ArrowLeft", "ArrowRight", "KeyA", "KeyD", "KeyE", "KeyP", "ShiftLeft"].includes(e.code)) {
     e.preventDefault();
     held.add(e.code);
     if (e.repeat) return;
+    if (r.air && (e.code === "Space" || e.code === "ShiftLeft")) driftTap = true;
     if (e.code === "KeyE") item();
     if (e.code === "KeyP") pause();
   }
 });
 document.addEventListener("keyup", (e) => held.delete(e.code));
-window.addEventListener("blur", pause);
-window.addEventListener("pagehide", pause);
+function background() {
+  nativePad = null;
+  waitForNeutral = !nativeIOS && !android;
+  if (mode === "race") pause();
+  else {
+    clearInput();
+    if (audio) audio.suspend().catch(() => {});
+  }
+}
+window.quickPause = background;
+window.addEventListener("blur", background);
+window.addEventListener("pagehide", background);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) pause();
+  if (document.hidden) background();
 });
 // Native controllers supply the same standard button indices as Web Gamepad.
-let nativePad = null;
+let nativePad = null, waitForNeutral = false;
 window.quickPad = (axis, mask) => {
+  if (document.hidden) return;
   nativePad =
     mask < 0
       ? null
       : { axes: [axis], buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: !!(mask & (1 << i)) })) };
+  // Native hosts report changes, so a quick press and release can both
+  // arrive before the next animation frame.
+  if (nativePad) poll();
+  else buttons = [];
 };
 function poll() {
   let pad;
@@ -375,10 +435,16 @@ function poll() {
     padX = 0;
     padDrift = false;
     buttons = [];
+    waitForNeutral = false;
     return;
   }
   const now = pad.buttons.map((b) => b.pressed),
     press = (i) => now[i] && !buttons[i];
+  if (waitForNeutral) {
+    waitForNeutral = now.some(Boolean) || Math.abs(pad.axes[0] || 0) >= 0.12;
+    buttons = now;
+    return;
+  }
   if (mode === "garage") {
     if (press(14) || press(15)) change("course", press(15) ? 1 : -1);
     if (press(12) || press(13)) change("ride", press(13) ? 1 : -1);
@@ -387,10 +453,20 @@ function poll() {
     const axis = pad.axes[0] || 0;
     padX = now[14] ? -1 : now[15] ? 1 : Math.abs(axis) < 0.12 ? 0 : axis;
     padDrift = !!(now[0] || now[5]);
+    if (r.air && (press(0) || press(5))) driftTap = true;
     if (press(2)) item();
     if (press(9)) pause();
   } else if (press(1)) window.quickBack();
-  else if (press(0) || press(9)) $("primary").click();
+  else if (press(9)) $("primary").click();
+  else if (press(12) || press(13) || press(0)) {
+    const choices = [...$("cover").querySelectorAll("button:not([hidden])")];
+    const current = choices.indexOf(document.activeElement);
+    if (press(0)) (choices[current] || $("primary")).click();
+    else {
+      const step = press(13) ? 1 : -1;
+      choices[(Math.max(0, current) + step + choices.length) % choices.length].focus();
+    }
+  }
   buttons = now;
 }
 function hud() {
@@ -425,17 +501,20 @@ function hud() {
   $("item").disabled = quiet(r) || r.item === null;
 }
 function resize() {
+  if (!innerWidth || !innerHeight) return;
   const scale = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2200000 / (innerWidth * innerHeight)));
   canvas.width = Math.round(innerWidth * scale);
   canvas.height = Math.round(innerHeight * scale);
   rendered = -Infinity;
 }
 window.addEventListener("resize", resize);
+const motion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+motion?.addEventListener?.("change", () => { rendered = -Infinity; });
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden) return;
   poll();
-  const delta = last ? Math.min(0.1, (now - last) / 1000) : 0;
+  let delta = last ? Math.min(0.1, (now - last) / 1000) : 0;
   last = now;
   if (mode === "race") {
     const pointers = [...touches.values()];
@@ -445,12 +524,16 @@ function frame(now) {
     const drifting = held.has("Space") || held.has("ShiftLeft") || pointers.includes("drift") || padDrift;
     if (startIn > 0) {
       const from = Math.ceil(startIn / 0.8);
-      startIn = Math.max(0, startIn - delta);
+      const countdown = Math.min(startIn, delta);
+      startIn -= countdown;
+      delta -= countdown;
       if (Math.ceil(startIn / 0.8) !== from) tone(startIn ? 360 : 720);
-    } else {
+    }
+    if (startIn <= 0) {
       accumulator += delta;
       while (accumulator >= STEP && !r.done) {
-        tick(r, direction || padX, drifting);
+        tick(r, direction || padX, drifting || driftTap);
+        driftTap = false;
         accumulator -= STEP;
       }
       if (r.note) {
@@ -466,9 +549,10 @@ function frame(now) {
     hud();
   }
   const preview = ["garage", "picker", "help"].includes(mode);
-  if (mode !== "race" && rendered !== -Infinity && (!preview || now - rendered < 50)) return;
-  const previewTime = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : now / 1000;
-  draw(canvas, r, preview ? previewTime : r.time, preview, level());
+  const reduce = !!motion?.matches;
+  if (mode !== "race" && rendered !== -Infinity && (mode !== "garage" || reduce || now - rendered < 50)) return;
+  const previewTime = reduce ? 0 : now / 1000;
+  draw(canvas, r, preview ? previewTime : r.time, preview, level(), reduce);
   rendered = now;
 }
 resize();

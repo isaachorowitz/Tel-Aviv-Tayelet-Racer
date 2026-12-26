@@ -5,6 +5,28 @@
 namespace Race
 {
     struct FCourse;
+    // Neighboring coolers overlap at the edge of the player's reach. One pass
+    // can span several frames, so remember the row until the kart leaves it.
+    struct FCoolerPass
+    {
+        float Taken = -1;
+        template<class Rows, class Distance>
+        int32 Pick(const Rows& Boxes, float Along, double Reach, Distance DistanceSquared)
+        {
+            if (FMath::Abs(Along - Taken) > 10) Taken = -1;
+            int32 Best = -1;
+            double Near = Reach * Reach;
+            for (int32 J = 0; J < Boxes.Num(); ++J)
+            {
+                const auto& B = Boxes[J];
+                if (B.Back > 0 || B.Along == Taken || FMath::Abs(Along - B.Along) > 10) continue;
+                const double D = DistanceSquared(B.P);
+                if (D < Near || (D == Near && Best < 0)) { Near = D; Best = J; }
+            }
+            if (Best >= 0) Taken = Boxes[Best].Along;
+            return Best;
+        }
+    };
     struct FBean { float Along, Side; FVector P; bool bGold = false; float Back = 0; };
     /** Up to eight chickpeas in a row. One message can then say which of them somebody took. */
     struct FRun { float From, To; int32 First, Num; };

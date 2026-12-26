@@ -106,6 +106,11 @@ output { font-size: 15px; }
   .score > div { padding: 12px; }
   .actions { gap: 8px; }
 }
+@media (max-width: 355px) {
+  .mast .go { padding-inline: 8px; font-size: 14px; }
+  .mast { gap: 6px; }
+  nav { gap: 5px; }
+}
 @media (max-width: 460px), (min-width: 941px) and (max-width: 1070px) {
   .filters { grid-template-columns: minmax(0,1fr); gap: 10px; }
 }

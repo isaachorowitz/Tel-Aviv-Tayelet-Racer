@@ -18,6 +18,11 @@ code() { # Code, settings and the page are refreshed on every run.
   for d in Source Config Shaders; do rm -rf "${copy:?}/$d"; cp -cR "unreal/$d" "$copy/$d"; done
   mkdir -p "$copy/Binaries"; rm -rf "${copy:?}/Binaries/Mac"; cp -cR unreal/Binaries/Mac "$copy/Binaries/Mac"   # the editor half of the game
   cp unreal/TayeletRacer.uproject "$copy/"; cp -R scripts/web/project/. "$copy/"; for f in scripts/web/append/*.ini; do cat "$f" >> "$copy/Config/${f##*/}"; done
+  # Local packaging still checks the Shipping binary, both texture sets and
+  # Brotli round trips. Only compression effort changes in the disposable copy.
+  if [[ "${LOCAL_WEB_STAGE:-0}" == 1 ]]; then
+    printf '\n[/Script/WasmTargetPlatform.WasmTargetSettings]\nBrotliQualityRelease=5\n' >> "$copy/Platforms/Wasm/Config/WasmEngine.ini"
+  fi
   if [[ -s "$copy/Build/Joined.txt" ]]; then { printf '\n[RaceJoined]\n; Pieces of the city that scripts/web/join.py made part of something larger.\nPlatforms="Wasm"\nbExcludeFromPaks=true\nbOverrideChunkManifest=true\n'; sed 's|^/Game/\(.*\)$|+Files=".../Content/\1.*"|' "$copy/Build/Joined.txt"; } >> "$copy/Platforms/Wasm/Config/WasmPakFileRules.ini"; fi
   # Procedural scenery samples this route at runtime. A code-only restage
   # still needs the current survey so the road lines up with its buildings.

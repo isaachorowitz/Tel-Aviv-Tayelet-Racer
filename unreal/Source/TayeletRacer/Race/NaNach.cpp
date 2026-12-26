@@ -182,7 +182,7 @@ void ANaNach::Dress()
 }
 void ANaNach::Set(ARaceMode* InMode, bool bRace)
 {
-    Mode = InMode; if (Dip > 0 && Mode->Audio->MusicLevel == DipTo) Mode->Audio->MusicLevel = DipFrom; Dip = 0; for (auto& C : Speakers) C->Stop(); Theirs = -1; Playing = NAME_None; bRacing = bRace; Rest.Reset(); Dress();
+    Mode = InMode; Mode->Audio->Dialogue = {}; for (auto& C : Speakers) C->Stop(); Theirs = -1; Playing = NAME_None; bRacing = bRace; Rest.Reset(); Dress();
     const FCourse& C = Mode->Course(); Left.Init(0, Mode->Karts.Num()); Worn.Init(0, Mode->Karts.Num()); Flying.Reset(); Spots.Reset(); Have = 0; bTalked = bBridge = bDespair = bHome = bSimcha = false; LastFor = Label = Said = Face = Bang = 0; for (float& P : Pop) P = 0;
     for (int32 I = 0; I < MaxPaper; ++I) Paper->UpdateInstanceTransform(I, Away, true); for (int32 I = 0; I < MaxTokens; ++I) Tokens->UpdateInstanceTransform(I, Away, true); for (int32 I = 0; I < 16; ++I) Hoppers->UpdateInstanceTransform(I, Away, true); Paper->MarkRenderStateDirty(); Tokens->MarkRenderStateDirty(); Hoppers->MarkRenderStateDirty();
     if (!bRace) return; bHint = !Dial; Label = 7;
@@ -335,8 +335,8 @@ void ANaNach::Sayings(float Dt)
 {
     AKart* Me = Mode->Player(); ARaceSound* A = Mode->Audio;
     // While somebody is talking to heaven the music has the manners to lower itself.
-    if (Dip > 0 && (Dip -= Dt) <= 0 && A->MusicLevel == DipTo) A->MusicLevel = DipFrom;
-    if (Mode->Phase != EPhase::Race || Me->bDone) return; auto Hush = [&](float For) { if (Dip > 0) { Dip = FMath::Max(Dip, For); return; } DipFrom = A->MusicLevel; A->MusicLevel = DipTo = DipFrom * .22f; Dip = For; };
+    if (Mode->Phase != EPhase::Race || Me->bDone) return;
+    auto Hush = [&](float For) { A->Dialogue.Speak(For); };
     if (Talk > 0 && !bTalked && Me->Along > Talk - 62 && Me->Along < Talk) { bTalked = true; Sentence = (Sentence + 1) % UE_ARRAY_COUNT(Sea); Hush(4.2f); A->Flat(*FString::Printf(TEXT("NaNach_Sea_%d"), Sentence), 1.15f); Caption(TEXT("A man, alone with the sea"), Sea[Sentence], 5.2f); }
     if (Span > 0 && !bBridge && Me->Along > Span - 70 && Me->Along < Span) { bBridge = true; if (Full(Mode->PlayerAt) <= 0) { Hush(3.2f); A->Flat(TEXT("NaNach_Bridge"), 1.f); } Caption(TEXT("Rabbi Nachman of Breslov"), TEXT("The whole world is a very narrow bridge. The main thing is not to be afraid."), 5.f); }
     LastFor = Me->Rank >= Mode->Karts.Num() && Mode->Karts.Num() > 2 && Mode->Clock() > 25 ? LastFor + Dt : 0; if (LastFor > 7 && !bDespair && Said <= 0 && Me->Along < Mode->Course().Length - 200) { bDespair = true; Hush(3.f); A->Flat(TEXT("NaNach_NoDespair"), 1.05f); Caption(TEXT("Ein ye'ush ba'olam klal!"), TEXT("There is no despair in the world at all. Not even in last place."), 5.f); }

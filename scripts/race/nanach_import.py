@@ -4,6 +4,7 @@ from pathlib import Path
 import os,sys,unreal as u
 sys.path.insert(0,str(Path(__file__).parent))
 from matkit import *
+from radio import STATIONS
 ROOT=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_dir())).parent;ART=ROOT/'world/race/art';F='/Game/Race/NaNach';S=u.MaterialSamplerType;CT=u.CustomMaterialOutputType;ONLY=os.environ.get('NANACH_ONLY','')
 def flags(m,*n):
     for f in n: m.set_editor_property(f,True)
@@ -59,7 +60,7 @@ if ONLY in('','audio'):
         t=u.AssetImportTask()
         for k,v in dict(filename=str(p),destination_path=G,destination_name=p.stem,automated=True,replace_existing=True,save=False).items(): t.set_editor_property(k,v)
         tasks.append(t)
-    T.import_asset_tasks(tasks);LONG=('NaNach_Song','NaNach_Traffic','NaNach_Savta')
+    T.import_asset_tasks(tasks);LONG=STATIONS
     for p in W:
         w=L.load_asset(G+'/'+p.stem);w.set_editor_property('looping',p.stem in LONG);w.set_editor_property('sound_asset_compression_type',u.SoundAssetCompressionType.BINK_AUDIO);w.set_editor_property('loading_behavior',u.SoundWaveLoadingBehavior.PRIME_ON_LOAD if p.stem in LONG else u.SoundWaveLoadingBehavior.RETAIN_ON_LOAD);L.save_loaded_asset(w,False)
     u.log('NANACH_AUDIO %d'%len(W))

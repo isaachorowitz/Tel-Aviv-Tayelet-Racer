@@ -44,7 +44,6 @@ namespace Race
 
     struct FWheel
     {
-        FVector Hub = FVector::ZeroVector;     // world
         float Load = 0, Spin = 0, Angle = 0, Drop = 0, Slip = 0, Side = 0, Steer = 0;
         bool bGround = false;
         ESurface Surface = ESurface::Asphalt;
@@ -79,6 +78,5 @@ namespace Race
         FVector RoadDir = FVector::ZeroVector;
         void Arcade(float Dt, const FKartInput& In, int32 Grounded, FVector& Force, FVector& Torque);
         float RearSpin = 0;
-        double Clock = 0;
     };
 }

@@ -2,11 +2,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { board, challenge, courses, dashboard, office, playLink, profile, time } from "../public/club/views.js";
+import { board, boardParams, boardSelection, challenge, courses, dashboard, office, playLink, profile, time } from "../public/club/views.js";
 import { request, key } from "../public/club/api.js";
 import { sampleAt } from "../public/club/ghost.js";
 
 const id = "0123456789abcdef";
+test("a shared standings link restores the rules and opens the right race", () => {
+  const selection = boardSelection(new URLSearchParams("scope=week&course=4&items=0"));
+  assert.deepEqual(selection, {course:4,items:false,scope:"week"});
+  assert.equal(playLink(boardSelection(boardParams(selection))), "/play/?course=4&items=0");
+  assert.deepEqual(boardSelection(new URLSearchParams("scope=constructor&course=42")), {course:0,items:true,scope:"all"});
+});
 const row = {id, name:'<img onerror="bad">', challenge:id, ms:60302, course:9, racer:13, items:false, ghost:[]};
 
 test("satire drivers show their name and portrait on boards and challenges", () => {
@@ -26,6 +32,7 @@ test("boards preserve course and rules and expose only available challenges", ()
   const data = {rows:[row,{...row,challenge:null}], teams:{tlv:3,jerusalem:8}};
   const weekly = board({scope:"week",course:9,items:false},data);
   assert.match(weekly,/Weekly Championship/);
+  assert.match(weekly,/href="\/play\/\?course=9&amp;items=0">Race Tel Aviv to Jerusalem/);
   assert.match(weekly,/value="9" selected>Tel Aviv to Jerusalem/);
   assert.match(weekly,/value="0" selected>Simulation/);
   assert.match(weekly,/Electric Wheelchair/);

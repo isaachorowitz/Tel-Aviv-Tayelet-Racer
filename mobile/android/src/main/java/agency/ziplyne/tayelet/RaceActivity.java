@@ -14,6 +14,7 @@ import android.hardware.input.InputManager;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -30,22 +31,26 @@ public final class RaceActivity extends Activity implements InputManager.InputDe
     private boolean ready;
     private String pending;
     private int buttons;
+    private int hatButtons;
+    private boolean sharing;
     private float steer;
     private int controller = -1;
 
     private void sendPad(int device) {
         controller = device;
-        if (ready) game.evaluateJavascript("window.quickPad(" + steer + "," +
-                (device == -1 ? -1 : buttons) + ")", null);
+        if (ready && active && hasWindowFocus() && !sharing)
+            game.evaluateJavascript("window.quickPad(" + steer + "," +
+                (device == -1 ? -1 : buttons | hatButtons) + ")", null);
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
         if (!event.isFromSource(InputDevice.SOURCE_JOYSTICK)) return super.dispatchGenericMotionEvent(event);
+        if (!active || !hasWindowFocus() || sharing) return true;
         float x = event.getAxisValue(MotionEvent.AXIS_X);
         float hat = event.getAxisValue(MotionEvent.AXIS_HAT_X);
         float y = event.getAxisValue(MotionEvent.AXIS_HAT_Y);
         steer = Math.round(x * 64) / 64f;
-        buttons = (buttons & 0xfff) | (hat < 0 ? 1 << 14 : hat > 0 ? 1 << 15 : 0)
+        hatButtons = (hat < 0 ? 1 << 14 : hat > 0 ? 1 << 15 : 0)
                 | (y < 0 ? 1 << 12 : y > 0 ? 1 << 13 : 0);
         sendPad(event.getDeviceId());
         return true;
@@ -67,6 +72,7 @@ public final class RaceActivity extends Activity implements InputManager.InputDe
             default -> -1;
         };
         if (key == -1) return super.dispatchKeyEvent(event);
+        if (!active || !hasWindowFocus() || sharing || event.getRepeatCount() > 0) return true;
         if (event.getAction() == KeyEvent.ACTION_DOWN) buttons |= 1 << key;
         else buttons &= ~(1 << key);
         sendPad(event.getDeviceId());
@@ -75,7 +81,7 @@ public final class RaceActivity extends Activity implements InputManager.InputDe
     @Override public void onInputDeviceAdded(int id) {}
     @Override public void onInputDeviceChanged(int id) {}
     @Override public void onInputDeviceRemoved(int id) {
-        if (id == controller) { steer = 0; buttons = 0; sendPad(-1); }
+        if (id == controller) { steer = 0; buttons = hatButtons = 0; sendPad(-1); }
     }
 
     @Override protected void onCreate(Bundle state) {
@@ -133,12 +139,25 @@ public final class RaceActivity extends Activity implements InputManager.InputDe
                 return true;
             }
             @Override public void onPageFinished(WebView view, String url) {
+                if (view != game) return;
                 if (url.equals(ORIGIN + "index.html")) { ready = true; deliverLink(); }
+            }
+            @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view == game) {
+                    releaseGame();
+                    if (!isFinishing() && !isDestroyed()) {
+                        // A deterministic renderer crash must not restart the app in a loop.
+                        if (detail.didCrash()) finish();
+                        else recreate();
+                    }
+                }
+                return true;
             }
         });
         if (Build.VERSION.SDK_INT >= 33)
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::handleBack);
         if (state == null) acceptLink(getIntent());
+        else pending = state.getString("pendingRace");
         game.loadUrl(ORIGIN + "index.html");
     }
 
@@ -189,36 +208,66 @@ public final class RaceActivity extends Activity implements InputManager.InputDe
                     // The local race keeps working offline.
                 } finally { if (c != null) c.disconnect(); }
                 String script = "window.quickAudience?.(" + JSONObject.quote(nonce) + "," + answer + ")";
-                runOnUiThread(() -> { if (!isDestroyed()) game.evaluateJavascript(script,null); });
+                runOnUiThread(() -> { if (game != null) game.evaluateJavascript(script,null); });
             }, "QuickAudience").start();
         }
         @JavascriptInterface public String load() {
             return getPreferences(MODE_PRIVATE).getString("driver", "{}");
         }
         @JavascriptInterface public void save(String data) {
-            if (data != null && data.length() <= 4096)
+            if (data == null || data.length() > 4096 ||
+                    data.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 4096) return;
+            try {
+                JSONObject profile = new JSONObject(data);
+                if (profile.optJSONObject("best") == null || !(profile.opt("xp") instanceof Number)) return;
                 getPreferences(MODE_PRIVATE).edit().putString("driver", data).apply();
+            } catch (org.json.JSONException ignored) {
+                // Keep the last readable profile.
+            }
         }
         @JavascriptInterface public void share(String message) {
-            if (message == null || message.length() > 512) return;
-            runOnUiThread(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND)
-                .setType("text/plain").putExtra(Intent.EXTRA_TEXT, message), "Share Race")));
+            if (message == null || message.length() > 512 ||
+                    message.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 512) return;
+            runOnUiThread(() -> {
+                if (!active || sharing || isFinishing() || game == null || !hasWindowFocus()) return;
+                sharing = true;
+                stopInput();
+                try {
+                    startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND)
+                        .setType("text/plain").putExtra(Intent.EXTRA_TEXT, message), "Share Race"));
+                } catch (ActivityNotFoundException | SecurityException e) {
+                    sharing = false;
+                    Toast.makeText(RaceActivity.this, "Can’t open sharing", Toast.LENGTH_SHORT).show();
+                }
+            });
         }
     }
 
     private void acceptLink(Intent intent) {
         Uri uri = intent.getData();
-        if (uri == null || !"tayelet".equals(uri.getScheme()) || !"quick".equals(uri.getHost())) return;
+        if (!Intent.ACTION_VIEW.equals(intent.getAction()) || uri == null ||
+                !"tayelet".equals(uri.getScheme()) || !"quick".equals(uri.getEncodedAuthority()) ||
+                !("".equals(uri.getEncodedPath()) || "/".equals(uri.getEncodedPath()))) return;
         String query = uri.getEncodedQuery();
         if (query == null || query.length() > 128) return;
         pending = query;
         deliverLink();
     }
     private void deliverLink() {
-        if (ready && pending != null) {
-            game.evaluateJavascript("window.quickLink(" + JSONObject.quote(pending) + ")", null);
+        if (active && ready && pending != null) {
+            game.evaluateJavascript("""
+                ((query) => {
+                    const p = new URLSearchParams(query);
+                    const valid = (v, n) => /^[0-9]{1,2}$/.test(v) && Number(v) < n;
+                    if (valid(p.get('course'), courses.length) || valid(p.get('ride') ?? p.get('racer'), rides.length))
+                        window.quickLink(query);
+                })(""" + JSONObject.quote(pending) + ")", null);
             pending = null;
         }
+    }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        if (pending != null) state.putString("pendingRace", pending);
     }
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
@@ -226,24 +275,37 @@ public final class RaceActivity extends Activity implements InputManager.InputDe
         acceptLink(intent);
     }
     private void handleBack() {
+        if (game == null || !active || sharing) return;
         game.evaluateJavascript("window.quickBack?.()", handled -> {
             if (!"true".equals(handled)) finish();
         });
     }
     @Override public void onBackPressed() { handleBack(); }
+    private void stopInput() {
+        controller = -1;
+        buttons = hatButtons = 0;
+        steer = 0;
+        if (ready) game.evaluateJavascript("window.quickPause?.()", null);
+    }
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!focused) stopInput();
+        else sharing = false;
+    }
     @Override protected void onPause() {
         getSystemService(InputManager.class).unregisterInputDeviceListener(this);
-        onInputDeviceRemoved(controller);
-        game.evaluateJavascript("window.quickPause?.()", null);
         active = false;
-        game.onPause();
+        stopInput();
+        if (game != null) game.onPause();
         super.onPause();
     }
     @Override protected void onResume() {
         super.onResume();
+        if (game == null) return;
         getSystemService(InputManager.class).registerInputDeviceListener(this, null);
         active = true;
         game.onResume();
+        deliverLink();
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController controller = getWindow().getInsetsController();
             if (controller != null) {
@@ -255,9 +317,16 @@ public final class RaceActivity extends Activity implements InputManager.InputDe
                     | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         }
     }
-    @Override protected void onDestroy() {
+    private void releaseGame() {
+        active = ready = false;
+        if (game == null) return;
+        if (game.getParent() instanceof android.view.ViewGroup parent) parent.removeView(game);
         game.removeJavascriptInterface("QuickAndroid");
         game.destroy();
+        game = null;
+    }
+    @Override protected void onDestroy() {
+        releaseGame();
         super.onDestroy();
     }
 }

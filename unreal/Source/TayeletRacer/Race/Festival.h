@@ -19,6 +19,13 @@ namespace Race
         int32 Traffic=0;
         uint32 Passed=0;
         float Gaps[8]{};
+        void Recover()
+        {
+            // Keep earned progress and cooldowns, discard the interrupted maneuver.
+            bLane = bJump = bTrick = bPad[0] = bPad[1] = false;
+            Air = High = LineTime = Draft = LastAlong = 0;
+            for (float& Gap : Gaps) Gap = 0;
+        }
     };
     struct FBypass
     {

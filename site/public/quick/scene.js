@@ -92,8 +92,10 @@ function billboard(baba) {
   copy("Download at itsbaba.com", 303, 149, 29, 322, paper);
 }
 
-function draw(canvas, r, t, garage, level) {
-  const moving = !quiet(r) && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+// Projection storage belongs to the single canvas, not to any saved race.
+const roadRows = Array.from({ length: 141 }, () => ({}));
+function draw(canvas, r, t, garage, level, reduce = false) {
+  const moving = !quiet(r) && !reduce;
   ctx = canvas.getContext("2d", { alpha: false });
   W = canvas.width;
   H = canvas.height;
@@ -109,7 +111,7 @@ function draw(canvas, r, t, garage, level) {
   const perspective = r.boost > 0 ? 8.2 : 9;
   // Integrate heading ahead of the camera into projected strips. Sample survey
   // width and grade independently; the player's lane stays fixed in view.
-  const rows = [];
+  const rows = roadRows;
   let curve = 0,
     dx = 0;
   const slope = sample(r.route.hills, pos / r.length);
@@ -126,7 +128,12 @@ function draw(canvas, r, t, garage, level) {
     const y = horizon + (ground - horizon) * q - H * 0.065 * hill * (1 - q);
     const w = base * q * sample(r.route.widths, z / r.length);
     const x = W / 2 + offset * (0.6 + 0.4 * q) + base * q * curve - side * w * 0.79;
-    rows.push({ x, y: Math.round(y), w, z, bend, q });
+    const row = rows[i + 7];
+    row.x = x;
+    row.y = Math.round(y);
+    row.w = w;
+    row.z = z;
+    row.bend = bend;
   }
   for (let i = rows.length - 2; i >= 0; i--) {
     const a = rows[i],
@@ -174,13 +181,16 @@ function draw(canvas, r, t, garage, level) {
   }
   if (!garage) {
     roadside(r, objects);
-    for (const b of r.bots) objects.push({ z: b.z, x: b.x, bot: b });
-    for (const d of r.drops) if (!d.used) objects.push(d);
-    objects.push({ z: r.length, x: 0, finish: true });
+    const visible = (z) => z - pos >= -2.8 && z - pos <= 128;
+    for (const b of r.bots) if (visible(b.z)) objects.push({ z: b.z, x: b.x, bot: b });
+    for (const d of r.drops) {
+      if (d.z - pos > 128) break;
+      if (!d.used && visible(d.z)) objects.push(d);
+    }
+    if (visible(r.length)) objects.push({ z: r.length, x: 0, finish: true });
     objects.sort((a, b) => b.z - a.z);
     for (const o of objects) {
       const d = o.z - pos;
-      if (d < -2.8 || d > 128) continue;
       const index = o.z - Math.floor(pos) + 7,
         i = Math.floor(index);
       const a = rows[i],
@@ -244,7 +254,7 @@ function draw(canvas, r, t, garage, level) {
     garage ? 0 : r.z / r.length,
     moving,
   );
-  if (r.boost > 0 && !garage && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (r.boost > 0 && !garage && moving) {
     for (let i = 0; i < 20; i++) {
       const s = i % 2 ? 1 : -1,
         y = H * ((t * 1.5 + noise(i)) % 1);
