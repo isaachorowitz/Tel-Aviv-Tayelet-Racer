@@ -34,7 +34,7 @@
     // "off" closes racing against other people. New rooms and arrivals stop with the deploy. Races that are on can run for five more minutes,
     // unless the deploy also gets --durable-objects-code-update-mode immediate.
     "ROOMS": "on",
-    "FILE": "https://tayelet-files.ziplyne.agency/TayeletRacer-1.4.1.dmg",
+    "FILE": "https://tayelet-files.ziplyne.agency/TayeletRacer-1.4.2.dmg",
     // The folder of the live browser version inside the bucket. Empty: /play leads back to the front page.
     "PLAY": "1.4.2",
     // The Cloudflare Access application in front of /stats.
