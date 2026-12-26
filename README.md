@@ -139,6 +139,8 @@ python3 $T/doctor.py "https://tayelet.ziplyne.agency/play/?nocount=1"           
 
 ## How the map is made
 
+The [offline course builder](scripts/race/course_builder/) turns GeoJSON or OpenStreetMap roads into a Survey row, a preview mesh and a map with an elevation profile.
+
 `scripts/race/rebuild.sh [--from course|track|dress|import]` turns map data into the playable level: `course` works out the three routes and their levels, `track` cuts the racing surface into the ground, fits the generated buildings to real plots and clears what they replace, `dress` places barriers, people, cars and street furniture, and `import` only loads the results into Unreal. `STEPS=` picks the Unreal steps, for example `STEPS=bake_race`.
 
 - `world/` holds the map data (OpenStreetMap, height survey) and every engine-ready mesh in `world/race/art`.

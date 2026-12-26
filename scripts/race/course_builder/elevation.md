@@ -75,7 +75,9 @@ PYTHONPATH=scripts/race/course_builder python3 -c 'import json, sys, elevation; 
 For a `build.py` configuration, that is the `route.geojson` the build writes,
 and the key is `bridges_sha256`, next to `bridges`.
 
+![At vertex 18 the terrain is 2.13 m above sea level and the estimated bridge deck is 14.00 m](examples/galicia/images/bridge.png)
 
+The [Galicia example](galicia.md#4-sample-terrain-and-span-the-bridge) uses a straight grade between the two anchors. The amber line connects terrain samples at the source vertices.
 
 ## `smooth(row, *, radius_m, protected=None)`
 

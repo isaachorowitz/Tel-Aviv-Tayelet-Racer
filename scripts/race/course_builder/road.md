@@ -84,7 +84,9 @@ faces or edges above a limit you choose as warnings.
 
 ## Near folds
 
+![The same hairpin before and after rounding, with inverted triangles highlighted in red](examples/galicia/images/rounding.png)
 
+The red triangles belong to the unrounded [Galicia hairpin](galicia.md#6-inspect-the-mesh-and-reproduce-a-failure). Both panels use the same scale.
 
 The edges of the road are the points `mesh()` places, `w` either side of the center
 along the `Course.cpp` right vector. For each segment and side, `inspect_road` measures
@@ -111,7 +113,7 @@ and, when it is above 0, the grade along that edge (`edge_grade`).
 To clear a near fold, give the bend a radius of at least `w / (1 - near_fold)`, which
 is `2w` at the default. Rounding more moves the center line away from the mapped road,
 so check how far it moves before widening the radius. Narrowing `w` helps without
-moving the line. The Galicia example shows both costs. With
+moving the line. The [Galicia example](examples/galicia/) shows both costs. With
 `round_m: 5` and a 4 m half width the hairpin retains only 5.6% of the center step on the inside edge. At the bundled 3.25 m half width the same step retains 23.3%. The compression warning remains. Check the distances in both directions before increasing rounding.
 
 ## Limits

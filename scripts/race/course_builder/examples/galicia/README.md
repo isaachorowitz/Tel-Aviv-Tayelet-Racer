@@ -18,15 +18,15 @@ Run it from `scripts/race/course_builder`. `test_routing.py` checks the same.
 
 ## How the inputs were prepared
 
-The city walkthrough works with full source files. These reductions keep the teaching example small. Keep the unmodified downloads locally if you need to repeat the process.
+The [city walkthrough](../../city.md) works with full source files. These reductions keep the teaching example small. Keep the unmodified downloads locally if you need to repeat the process.
 
 1. **Network.** Run the [saved road query](query.overpassql) and compute the route with all returned road ways. Collect the IDs in `properties.osm_ways` and `properties.osm_nodes`. Keep ways on the route and drivable ways with at least one node in that set. Preserve each whole way, including endpoints, and sort ways by numeric ID. Store geometry as ordered longitude/latitude pairs in `coords`. This yields 36 used ways and 35 adjacent ones. The compact snapshot has a subset of source tags. When preparing a new extract preserve all access and direction tags. Reroute and compare the entire position and node sequence before accepting a reduction.
 2. **Heights.** Request the [original rectangular grid](#terrain). For this fixture only, retain cells whose centers lie within 20 m of any segment of the original 2D route or of the complete Perillo roundabout and left branch (ways 172997020 and 51149329). Measure in a local plane using Earth radius 6,371,008.8 m. Multiply the longitude difference in radians by the radius and cosine of the first latitude, and the latitude difference in radians by the radius. Project the cell center onto each segment, clamping to its endpoints. Write -9999 elsewhere, declare `NODATA_value -9999`, preserve cell size, origin and row order, then gzip the ASCII grid. Using the full rectangle directly avoids this optional mask.
-3. **Map.** The curated [background](context.json) came from a separate area extract. Use the [map recipe](../../preview.md#the-galicia-example) for the tags and feature types. Coastline chains are closed outside the view and labels are placed by hand. The road-only query cannot reproduce these polygons or label offsets. For another city start with automatic street lines, then add landmarks.
+3. **Map.** The curated [background](context.json) came from a separate area extract. Use the [map recipe](../../preview.md#the-galicia-example) for the tags and feature types. Coastline chains are closed outside the view and labels are placed by hand. The road-only query cannot reproduce these polygons or label offsets. For another city start with [automatic street lines](../../city.md#d-draw-nearby-streets), then add landmarks.
 
 ## Files
 
-Follow the step-by-step guide to regenerate the [ten reference outputs](expected/). The builder only reads the inputs next to this README. The integration test compares the generated files with the reference set.
+Follow the [step-by-step guide](../../galicia.md) to regenerate the [ten reference outputs](expected/). The builder only reads the inputs next to this README. The integration test compares the generated files with the reference set.
 
 - `query.overpassql`: the Overpass API query the data came from, run on
   2026-12-25 (OSM base 2026-12-25T14:27:36Z). It also asked for coastline and
