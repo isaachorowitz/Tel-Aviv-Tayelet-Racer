@@ -137,6 +137,12 @@ node $T/again.mjs <folder>                                                      
 python3 $T/doctor.py "https://tayelet.ziplyne.agency/play/?nocount=1"                        # live: Epic's hosting check
 ```
 
+## Build a reference kart
+
+[![Seated driver and procedural kart in Blender](docs/driver-kit/overview.webp)](scripts/race/driver_kit/)
+
+[Generate a stock-size kart in Blender and check a seated driver](scripts/race/driver_kit/README.md). The optional animated scene is distributed separately.
+
 ## How the map is made
 
 `scripts/race/rebuild.sh [--from course|track|dress|import]` turns map data into the playable level: `course` works out the three routes and their levels, `track` cuts the racing surface into the ground, fits the generated buildings to real plots and clears what they replace, `dress` places barriers, people, cars and street furniture, and `import` only loads the results into Unreal. `STEPS=` picks the Unreal steps, for example `STEPS=bake_race`.
