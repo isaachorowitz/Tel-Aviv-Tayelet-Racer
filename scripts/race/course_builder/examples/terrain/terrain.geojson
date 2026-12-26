@@ -1,0 +1,20 @@
+{
+  "type": "Feature",
+  "properties": {
+    "name": "Terrain Example",
+    "note": "Made-up line over the made-up grid terrain.asc, not a real place. Positions 2 and 4 are the abutments of a bridge over the NODATA column."
+  },
+  "geometry": {
+    "type": "LineString",
+    "coordinates": [
+      [10.0005, 45.0005],
+      [10.0015, 45.0005],
+      [10.0019, 45.0005],
+      [10.00225, 45.0005],
+      [10.0026, 45.0005],
+      [10.0035, 45.0005],
+      [10.0035, 45.0015],
+      [10.0035, 45.0025]
+    ]
+  }
+}
