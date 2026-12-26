@@ -1,0 +1,1 @@
+[out:json][timeout:60][bbox:43.3275,-8.3900,43.3440,-8.3500];(way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential|trunk_link|primary_link|secondary_link|tertiary_link)$"];way["natural"="coastline"](43.3290,-8.3880,43.3345,-8.3780);way["man_made"="bridge"];);out body geom;

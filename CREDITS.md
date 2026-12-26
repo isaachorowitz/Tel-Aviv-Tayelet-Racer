@@ -1,6 +1,10 @@
 # Credits and sources
 
+The [Galicia course example](scripts/race/course_builder/examples/galicia/) uses roads, coastline, beaches and place names from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
 The Jerusalem circuit adapts 876 building footprints and landmark positions from [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL 1.0 and elevation samples from [Mapzen terrain tiles on AWS](https://registry.opendata.aws/terrain-tiles/) (SRTM). The widened streets, roof ramps and racing line are fictional. See [the route source](scripts/race/cities/).
+
+The Galicia terrain grid and elevation profile derive from MDT05 © Instituto Geográfico Nacional, PNOA-LiDAR ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The grid is clipped to a corridor and bridge heights are estimated.
 
 ## Jerusalem reference photographs
 

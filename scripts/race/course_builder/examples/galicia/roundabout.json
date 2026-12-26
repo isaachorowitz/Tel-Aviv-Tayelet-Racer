@@ -1,0 +1,11 @@
+{
+  "way": 172997020,
+  "entry": 3202431541,
+  "trim": 2,
+  "before": 470597998,
+  "after": 1838287594,
+  "untrimmed_sha256": "c21c60d04b65b56868e638c4f0196725deb5e87217964ae961530fb08939d614",
+  "bridges_sha256": "fc02a011a0a630dcff28eb8e777a7d5f783a0f08fc64c7f07e8d388d8537fa9f",
+  "left_link": 51149329,
+  "right_link": 50854446
+}

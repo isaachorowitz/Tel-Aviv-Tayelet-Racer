@@ -1,0 +1,26 @@
+{
+  "network": "osm.json",
+  "checkpoints": "checkpoints.json",
+  "checkpoint_names": ["A Pasaxe", "Ponte da Pasaxe · west", "Ponte da Pasaxe · east", "Santa Cristina", "Bastiagueiro"],
+  "context": "context.json",
+  "id": "pasaxe",
+  "title": "A Pasaxe to Bastiagueiro",
+  "round_m": 5,
+  "spacing": 1.5,
+  "speed": 7,
+  "half_width": 3.25,
+  "attribution": "Terrain derived from MDT05 © Instituto Geográfico Nacional (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/). Bridge and approach heights estimated.",
+  "dem": "mdt05.asc.gz",
+  "bridges": [
+    [
+      15,
+      20
+    ],
+    [
+      22,
+      32
+    ]
+  ],
+  "bridges_sha256": "e7aaed077b29d551bfc317fa7251cc56e9298577ea839846535b673b56ccce4c",
+  "smooth_m": 10
+}

@@ -1,7 +1,7 @@
 # Course previews
 
 `preview.py` draws one courses.json row (see `course.py`) as a north-up map SVG, an elevation profile SVG and
-a self-contained report. The builder also writes a standalone `map.html`. Download either HTML file and open it locally. Both use [map.js](map.js) embedded at build time, with no external tiles, fonts or network requests. Static SVGs remain script-free.
+a self-contained report. The builder also writes a standalone [map.html](examples/galicia/expected/map.html). Download either HTML file and open it locally. Both use [map.js](map.js) embedded at build time, with no external tiles, fonts or network requests. Static SVGs remain script-free.
 
 Select a number or table entry to focus on that checkpoint. Drag the map to pan, use + and − to zoom or Ctrl/Command and the wheel, and select Fit route to recenter. Toggle Course and Original route independently. The lines are schematic. Use the table to check the numeric offset.
 

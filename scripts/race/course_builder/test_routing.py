@@ -1,5 +1,7 @@
 """Tests for routing.py. Run: python3 -m unittest discover -s scripts/race/course_builder"""
 
+import copy
+import json
 import unittest
 from pathlib import Path
 
@@ -303,6 +305,50 @@ class Errors(unittest.TestCase):
         roads = net(way(10, [1, 2], highway="ice"))
         with self.assertRaisesRegex(TypeError, "not a string"):
             routing.route(roads, [1, 2], highways="service")
+
+
+class Galicia(unittest.TestCase):
+    """The offline example reproduces the 151-vertex A Pasaxe course."""
+
+    def setUp(self):
+        self.network = json.loads((GALICIA / "osm.json").read_text(encoding="utf-8"))
+        self.checkpoints = json.loads(
+            (GALICIA / "checkpoints.json").read_text(encoding="utf-8")
+        )
+        self.expected = json.loads(
+            (GALICIA / "expected/route.geojson").read_text(encoding="utf-8")
+        )
+
+    def test_reproduces_example(self):
+        r = routing.route(self.network, self.checkpoints)
+        self.assertEqual(r, self.expected)
+        self.assertEqual(len(r["geometry"]["coordinates"]), 151)
+        self.assertEqual(
+            [c["vertex"] for c in r["properties"]["checkpoints"]], [0, 18, 19, 60, 150]
+        )
+        self.assertEqual(r["properties"]["osm_base_timestamp"], "2026-12-25T14:27:36Z")
+
+    def test_example_needs_oneway_rules(self):
+        with self.assertRaisesRegex(ValueError, "no drivable path"):
+            routing.route(self.network, self.checkpoints[::-1])
+        two_way = copy.deepcopy(self.network)
+        for w in two_way["ways"]:
+            w["tags"]["oneway"] = "no"
+        self.assertLess(
+            len(routing.route(two_way, self.checkpoints)["geometry"]["coordinates"]),
+            151,
+        )
+
+    def test_example_has_only_roads(self):
+        self.assertTrue(
+            all(
+                w["tags"].get("highway") in routing.DRIVABLE
+                for w in self.network["ways"]
+            )
+        )
+        self.assertTrue(
+            all(len(c) == 2 for w in self.network["ways"] for c in w["coords"])
+        )
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 """Tests for preview.py. Run: python3 -m unittest discover -s scripts/race/course_builder"""
 
+import json
 import math
 import unittest
 import xml.etree.ElementTree as ET
@@ -497,6 +498,32 @@ class RobustnessTest(unittest.TestCase):
         loop["self"] = loop
         with self.assertRaises(preview.PreviewError):
             preview.report_html(row, loop, m, p, "")
+
+
+class GaliciaContextTest(unittest.TestCase):
+    def test_context_file(self):
+        ctx = json.loads((GALICIA / "context.json").read_text(encoding="utf-8"))
+        self.assertIn("OpenStreetMap", ctx["attribution"])
+        self.assertIn("ODbL", ctx["license"])
+        kinds = {f["properties"]["kind"] for f in ctx["features"]}
+        self.assertEqual(kinds, {"land", "sand", "road", "marker", "label"})
+        self.assertTrue(all("osm" in f["properties"] for f in ctx["features"]))
+
+    @unittest.skipUnless(
+        (GALICIA / "expected/route.geojson").exists(), "example route not present"
+    )
+    def test_renders_with_example_route(self):
+        doc = json.loads(
+            (GALICIA / "expected/route.geojson").read_text(encoding="utf-8")
+        )
+        ctx = json.loads((GALICIA / "context.json").read_text(encoding="utf-8"))
+        row = course.build(doc, course_id="pasaxe")[0]
+        origin = course.find_line(doc)[0][0][:2]
+        svg = preview.map_svg(row, context=ctx, origin=origin)
+        ET.fromstring(svg)
+        self.assertIn("Bastiagueiro", svg)
+        route_start, first_marker = circles(svg)[:2]
+        self.assertLess(math.dist(route_start, first_marker), 0.2)
 
 
 if __name__ == "__main__":

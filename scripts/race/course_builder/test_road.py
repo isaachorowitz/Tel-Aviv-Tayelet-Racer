@@ -303,6 +303,22 @@ class NearFoldTest(unittest.TestCase):
         ]
         self.assertTrue(road.inspect_road(row, back, f, near_fold=None)["errors"])
 
+    def test_galicia_hairpin(self):
+        # The original 8 m wide road: no errors, but the inner edge at the Rúa Galileo Galilei hairpin keeps 0.056.
+        row = json.loads(
+            (HERE / "examples/galicia/expected/course.json").read_text(encoding="utf-8")
+        )
+        row["w"] = [4.0] * len(row["x"])
+        r = road.inspect_road(row, *road.mesh(row))
+        self.assertEqual(r["errors"], [])
+        self.assertEqual(len(r["warnings"]), 1)
+        self.assertIn("1209-1212", r["warnings"][0])
+        edge = r["axis"]["narrowest_edge"]
+        self.assertEqual(
+            (edge["sample"], edge["side"], edge["keeps"]), (1211, "left", 0.056)
+        )
+        self.assertGreater(edge["edge_grade"], 100)
+
     def test_bad_limits(self):
         row = north(3)
         v, f = road.mesh(row)

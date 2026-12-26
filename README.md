@@ -176,6 +176,7 @@ Sources are in [CREDITS.md](CREDITS.md).
 
 The code is under the [MIT License](LICENSE). It doesn't cover these:
 
+- **[Galicia course example](scripts/race/course_builder/examples/galicia/):** roads and map data © OpenStreetMap contributors ([ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)), terrain derived from MDT05 © Instituto Geográfico Nacional ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). The [source notes](scripts/race/course_builder/examples/galicia/README.md) cover the inputs and derived fixtures.
 - **Characters, logo, screenshots and other pictures of the game:** © Isaac Horowitz, all rights reserved.
 - **Map-based data in `world/race` and `unreal/Content/Survey`:** [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), © OpenStreetMap contributors and the other sources in [CREDITS.md](CREDITS.md).
 - **Comparison pictures in `docs`:** each follows the license of its photo, listed in [the folder's credits](docs/2026-12-23-comparison/CREDITS.md).
