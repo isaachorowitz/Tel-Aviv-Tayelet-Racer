@@ -107,4 +107,4 @@ These portraits informed the six satire drivers' likenesses. The photographs sta
 
 ## Blender driver kit
 
-The [reference kart](scripts/race/driver_kit/) is generated from the stock kart dimensions. The optional driver was created with a paid Tripo3D subscription and adapted for the kit. The companion models, custom texture maps and animations are released under the MIT license. The source checkout contains no driver models or textures.
+The [reference kart](scripts/race/driver_kit/) is generated from the stock kart dimensions. The optional driver was created with a paid Tripo3D subscription and adapted for the kit. The companion models, custom texture maps and animations are released under the MIT license. See the [asset license and provenance](world/race/source/driver-kit/LICENSE.md).
