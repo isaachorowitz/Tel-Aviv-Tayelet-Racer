@@ -1,0 +1,13 @@
+{
+  "geojson": "terrain.geojson",
+  "dem": "terrain.asc",
+  "bridges": [
+    [
+      2,
+      4
+    ]
+  ],
+  "round_m": 8,
+  "smooth_m": 3,
+  "attribution": "Synthetic terrain and bridge."
+}
