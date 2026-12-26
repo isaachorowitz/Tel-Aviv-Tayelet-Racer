@@ -1,0 +1,23 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {"name": "Synthetic Hill", "note": "Made-up test line, not a real place. North, east, then south, with heights in metres."},
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [10.0, 45.0, 0.0],
+          [10.0, 45.002, 10.0],
+          [10.002, 45.002, 4.0],
+          [10.002, 45.0, 4.0]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {"name": "start marker"},
+      "geometry": {"type": "Point", "coordinates": [10.0, 45.0]}
+    }
+  ]
+}
