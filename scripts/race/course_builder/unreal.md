@@ -2,7 +2,7 @@
 
 # Drive the generated road in Unreal
 
-This optional macOS step builds a separate development project. It uses the game's own CityBuilder importer, race mode, camera and kart physics. The view is a plain road in the sky with two gates and the game's fallback kart. There is no city, HUD, audio or opponent. No generated Unreal assets belong in the repository.
+This optional macOS step builds a separate development project. It uses the game's own CityBuilder importer, race mode, camera and kart physics. The view is a plain road in the sky with two gates and the game's fallback kart. A small overlay shows controls, the countdown, speed and upcoming places. There is no city, audio or opponent. No generated Unreal assets belong in the repository.
 
 ## Run the reference course
 
@@ -15,7 +15,7 @@ python3 "$tool/stage_unreal.py" "$tool/examples/galicia/expected" "$demo"
 bash "$demo/drive_preview.sh"
 ```
 
-The first launch builds the editor module, bakes the road and opens a game window. Later launches reuse the saved level. Wait about five seconds for the start, then use **W / Up** to accelerate, **A / D** to steer, **S / Down** to brake and **R** to recover. Take the tight bends slowly. Close the window to end the preview.
+The first launch builds the editor module, bakes the road and opens a game window. Later launches reuse the saved level. The grid shows the controls for 1.8 seconds. Wait for **3, 2, 1, GO!**, then use **W / Up** to accelerate, **A / D** to steer, **S / Down** to brake and **R** to recover. Take the tight bends slowly. Close the window to end the preview.
 
 To edit the level instead, close the game and run:
 
@@ -37,6 +37,23 @@ The stage copies source and configuration, retains the original Survey rows, and
 Only the preview mesh is placed, so the reference route can stay at the origin. [RaceMode](../../../unreal/Source/TayeletRacer/Race/RaceMode.cpp) uses an analytic floor for the appended row. The visual mesh and gates have collision disabled. Moving a gate or the mesh in the editor does not move the driving line. Edit the source and rebuild into a new directory to keep them aligned. If a bake is interrupted, use a fresh destination.
 
 Keep `ATTRIBUTION.txt` with the results. The staged project is for local development. Engine content is subject to Unreal's terms and the example data retains its [source licenses](examples/galicia/README.md).
+
+## Show place names
+
+The preview picks up named checkpoints from `validation.json` and `route.geojson`. Set `checkpoint_names` in your [build config](usage.md) to name them. You can label extra OSM nodes without forcing the router to visit them. Supply a JSON array such as [the eight additional Galicia markers](examples/galicia/landmarks.json) with `--landmarks` on either the staging or packaging command. Each entry has an integer `osm_node` occurring exactly once on the route and a nonempty `name`. Pick a node on the road near the landmark. A node outside the route or a second label at the same vertex stops the build.
+
+The stage projects vertices onto nearby samples using their progress along the route, then writes the game's optional `places` array only in the copied row. Check labels near crossing roads. Distances follow the smoothed 3D course. The endpoint label uses the game's finish, 26 m before the end. Labels are shown from 5 m before a point through 25 m after it. Between points the display gives the distance to the next one. Without labels it shows the remaining distance.
+
+From the repository root, build a standalone example with the five checkpoint names and eight extra markers:
+
+```bash
+tool=scripts/race/course_builder
+python3 "$tool/package.py" --input "$tool/examples/galicia/expected" \\
+  --landmarks "$tool/examples/galicia/landmarks.json" \\
+  --name "Coastal Circuit" --output "$HOME/dist-coast"
+```
+
+See [packaging and verification](package.md) for requirements and output files.
 
 ## Testing the finish
 

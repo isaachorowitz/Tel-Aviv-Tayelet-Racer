@@ -14,6 +14,7 @@ Turn real roads or a GeoJSON line into a race track for the game's Survey format
 | Compare two racing lines around one island | [Perillo roundabout](galicia.md#alternative-layouts-choosing-your-path-around-a-roundabout) |
 | Build my own route from local data | [Your city in five steps](city.md) |
 | Drive a generated road on macOS | [Optional Unreal preview](unreal.md) |
+| Build a standalone Mac app | [Package and verify a local demo](package.md) |
 
 ## Try it offline
 

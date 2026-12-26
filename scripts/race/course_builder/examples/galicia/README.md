@@ -24,6 +24,26 @@ The [city walkthrough](../../city.md) works with full source files. These reduct
 2. **Heights.** Request the [original rectangular grid](#terrain). For this fixture only, retain cells whose centers lie within 20 m of any segment of the original 2D route or of the complete Perillo roundabout and left branch (ways 172997020 and 51149329). Measure in a local plane using Earth radius 6,371,008.8 m. Multiply the longitude difference in radians by the radius and cosine of the first latitude, and the latitude difference in radians by the radius. Project the cell center onto each segment, clamping to its endpoints. Write -9999 elsewhere, declare `NODATA_value -9999`, preserve cell size, origin and row order, then gzip the ASCII grid. Using the full rectangle directly avoids this optional mask.
 3. **Map.** The curated [background](context.json) came from a separate area extract. Use the [map recipe](../../preview.md#the-galicia-example) for the tags and feature types. Coastline chains are closed outside the view and labels are placed by hand. The road-only query cannot reproduce these polygons or label offsets. For another city start with [automatic street lines](../../city.md#d-draw-nearby-streets), then add landmarks.
 
+## Optional in-game labels
+
+[landmarks.json](landmarks.json) adds eight display names to the five route checkpoints. Pass it to [the Unreal step](../../unreal.md#show-place-names). It never influences routing. Node IDs and street names come from the [OpenStreetMap extract](osm.json). Perillo · Che Guevara is a descriptive label for the approach to the roundabout, not a surveyed position of the sculpture. The numbers below are distances on the reference game row rounded to the nearest meter.
+
+| Along the course | Display name |
+| ---: | --- |
+| 0 m | A Pasaxe |
+| 338 m | Ponte da Pasaxe · west |
+| 545 m | Ponte da Pasaxe · east |
+| 738 m | Avenida Ernesto Che Guevara |
+| 860 m | Perillo · Che Guevara |
+| 1,199 m | Santa Cristina |
+| 1,282 m | Rúa do Xuncal |
+| 1,418 m | Praza de Charles Darwin |
+| 1,482 m | Rúa Fonte Leocadia |
+| 1,641 m | Rúa Galileo Galilei |
+| 1,815 m | Avenida Ernesto Che Guevara |
+| 3,163 m | Rúa Bastiagueiro Praia |
+| 3,267 m | Bastiagueiro (the finish gate is 26 m earlier) |
+
 ## Files
 
 Follow the [step-by-step guide](../../galicia.md) to regenerate the [ten reference outputs](expected/). The builder only reads the inputs next to this README. The integration test compares the generated files with the reference set.

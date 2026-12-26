@@ -32,6 +32,10 @@ class UnrealPreview(unittest.TestCase):
             preview.stage(source, out)
             rows = json.loads((out / survey).read_bytes())
             self.assertEqual(rows[:-1], json.loads(original))
+            marks = rows[-1].pop("places")
+            self.assertEqual(len(marks), 5)
+            self.assertAlmostEqual(marks[1][0], 338.43, places=2)
+            self.assertEqual(marks[-1][1], "Bastiagueiro")
             self.assertEqual(
                 rows[-1], json.loads((source / "course.json").read_bytes())
             )
@@ -43,6 +47,21 @@ class UnrealPreview(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 preview.stage(source, out)
             self.assertEqual((preview.HERE.parents[2] / survey).read_bytes(), original)
+
+    def test_landmarks(self):
+        src = preview.HERE / "examples/galicia/expected"
+        row = json.loads((src / "course.json").read_bytes())
+        marks = preview.places(src, row, src.parent / "landmarks.json")
+        self.assertEqual(len(marks), 13)
+        self.assertEqual(marks[4][1], "Perillo · Che Guevara")
+        self.assertEqual(marks[6][1], "Rúa do Xuncal")
+        self.assertTrue(all(b[0] > a[0] for a, b in zip(marks, marks[1:])))
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "extra.json"
+            for node in (-1, 265569197):
+                path.write_text(json.dumps([{"osm_node": node, "name": "Bad"}]))
+                with self.assertRaises(ValueError):
+                    preview.places(src, row, path)
 
     def test_reject_duplicate_and_fold(self):
         with TemporaryDirectory() as tmp:

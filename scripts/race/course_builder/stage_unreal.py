@@ -6,6 +6,8 @@ import math
 import re
 import shutil
 import struct
+from bisect import bisect_left, bisect_right
+from itertools import accumulate
 from pathlib import Path
 
 import course
@@ -51,7 +53,64 @@ def gates(row):
     return result
 
 
-def stage(folder, dest):
+def places(folder, row, landmarks=None):
+    """Match named route vertices to the sampled 3D row, keeping crossings in route order."""
+    route = folder / "route.geojson"
+    audit = folder / "validation.json"
+    if not route.exists() and landmarks is None:
+        return []
+    coords, props = course.find_line(json.loads(route.read_text(encoding="utf-8")))
+    names = {}
+    if audit.exists():
+        for stop in json.loads(audit.read_text(encoding="utf-8")).get(
+            "checkpoints", []
+        ):
+            name = stop["name"].strip()
+            if name and not re.fullmatch(r"(Vertex|Node) [0-9]+", name):
+                names[stop["vertex"]] = name
+    if landmarks is not None:
+        nodes = props.get("osm_nodes", [])
+        for mark in json.loads(landmarks.read_text(encoding="utf-8")):
+            node = mark["osm_node"]
+            if type(node) != int or len(nodes) != len(coords) or nodes.count(node) != 1:
+                raise ValueError(f"expected a unique route node: {node}")
+            i = nodes.index(node)
+            if (
+                not isinstance(mark["name"], str)
+                or not mark["name"].strip()
+                or i in names
+            ):
+                raise ValueError(f"missing or duplicate landmark at vertex {i}")
+            names[i] = mark["name"].strip()
+    if not names:
+        return []
+    src = course.project(course.read_positions(coords), coords[0][:2], 0)
+    axis = list(zip(row["x"], row["y"], row["z"]))
+
+    def distances(points):
+        return list(accumulate(map(math.dist, points, points[1:]), initial=0.0))
+
+    line = distances([p[:2] for p in src])
+    path = distances(axis)
+    result = []
+    for i, name in sorted(names.items()):
+        x, y, _ = src[i]
+        target = (axis[0][0] + x, axis[0][1] + y)
+        expected = line[i] / line[-1] * path[-1]
+        window = max(30, path[-1] * 0.03)
+        candidates = range(
+            bisect_left(path, expected - window), bisect_right(path, expected + window)
+        )
+        k = min(candidates, key=lambda j: math.dist(axis[j][:2], target))
+        if math.dist(axis[k][:2], target) > max(10, row["w"][k] * 2) or (
+            result and path[k] <= result[-1][0]
+        ):
+            raise ValueError(f"check landmark position or order at vertex {i}")
+        result.append([path[k], name])
+    return result
+
+
+def stage(folder, dest, landmarks=None):
     src = HERE.parents[2] / "unreal"
     if src in dest.resolve().parents:
         raise ValueError("choose a fresh directory outside unreal/")
@@ -68,6 +127,9 @@ def stage(folder, dest):
         raise ValueError(f"need a clean mesh and at least 50 m: {audit['errors']}")
     for warning in audit["warnings"]:
         print(warning)
+    labels = places(folder, row, landmarks)
+    if labels:
+        row["places"] = labels
     rows.append(row)
     data = tlv(vertices, faces)
     dest.mkdir(parents=True, exist_ok=False)
@@ -75,6 +137,21 @@ def stage(folder, dest):
     for name in ("Source", "Config", "Build", "Shaders"):
         shutil.copytree(src / name, project / name)
     shutil.copy2(src / "TayeletRacer.uproject", project)
+    module = project / "Source/TayeletRacer"
+    shutil.copy2(HERE / "PreviewMode.h", module)
+    mode = (HERE / "PreviewMode.cpp").read_text(encoding="utf-8")
+    (module / "PreviewMode.cpp").write_text(
+        mode.replace("COURSE_ID_HERE", row["id"]), encoding="utf-8"
+    )
+    engine = project / "Config/DefaultEngine.ini"
+    settings = engine.read_text(encoding="utf-8")
+    key = "GlobalDefaultGameMode=/Script/TayeletRacer.RaceMode"
+    if settings.count(key) != 1:
+        raise ValueError("unexpected game mode in DefaultEngine.ini")
+    engine.write_text(
+        settings.replace(key, "GlobalDefaultGameMode=/Script/TayeletRacer.PreviewMode"),
+        encoding="utf-8",
+    )
     survey = project / "Content/Survey"
     survey.mkdir(parents=True)
     shutil.copy2(src / "Content/Survey/traffic.json", survey)
@@ -98,5 +175,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("dest", type=Path)
+    parser.add_argument("--landmarks", type=Path)
     args = parser.parse_args()
-    stage(args.folder, args.dest)
+    stage(args.folder, args.dest, args.landmarks)

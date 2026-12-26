@@ -40,4 +40,8 @@ The [build script](build.py) passes each result to the next stage in memory. It 
 
 [Stage and drive a separate project](unreal.md) to turn the row into a local Unreal map. The original course list and runtime source stay untouched.
 
+## 7. Optional standalone Mac app
+
+[Package the course](package.md) to create a locally signed Apple Silicon app and ZIP. The build starts from the same course folder as the editor preview. It runs the staging and baking steps for you.
+
 [Try the pipeline in Galicia](galicia.md) · [Use your own inputs](city.md)

@@ -168,6 +168,8 @@ The [preview renderer](preview.py) draws the [background features](examples/gali
 
 To try the road by itself, follow the [optional Unreal preview](unreal.md). It creates a separate project with the road, two gates and one kart. The translation below is only needed when sharing space with other courses.
 
+To see the five named stops and eight additional street and landmark labels in the game, use [the place-name example](unreal.md#show-place-names). You can also [package a standalone Mac app](package.md) without opening the editor.
+
 ### Place a course in a development copy
 
 The unshifted example starts at (0, 0), inside the Tel Aviv courses. The ten bundled centerlines end below 49,000 m on the south axis. Here we place the new start at 56,000 m south and leave elevation unchanged. Check the bounds again if you change the input or add other courses.
