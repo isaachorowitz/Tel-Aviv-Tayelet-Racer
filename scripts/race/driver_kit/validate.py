@@ -87,10 +87,11 @@ for f in range(1, s.frame_end + 1):
     row = [angle(a, b) for a, b in zip(start, rotations(), strict=True)]
     rows.append(row)
     if f <= 97:
-        check(
-            abs(row[0] - max(row[1:3]) * ref["steeringRatio"]) < 0.3,
-            f"Steering mismatch at {f}",
-        )
+        for i in (1, 2):
+            check(
+                abs(row[0] - row[i] * ref["steeringRatio"]) < 0.3,
+                f"Steering mismatch for {names[i]} at frame {f}",
+            )
         ev = mesh.evaluated_get(bpy.context.evaluated_depsgraph_get())
         co = np.empty((len(ev.data.vertices), 3), dtype=np.float32)
         ev.data.vertices.foreach_get("co", co.ravel())
