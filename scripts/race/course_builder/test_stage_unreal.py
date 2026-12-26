@@ -48,6 +48,19 @@ class UnrealPreview(unittest.TestCase):
                 preview.stage(source, out)
             self.assertEqual((preview.HERE.parents[2] / survey).read_bytes(), original)
 
+    def test_places_keep_source_indices_after_repeated_vertex(self):
+        route = {
+            "type": "LineString",
+            "coordinates": [[0, 0], [0.001, 0], [0.001, 0], [0.002, 0]],
+        }
+        row, _ = preview.course.build(route, course_id="test", title="Test")
+        audit = {"checkpoints": [{"vertex": 3, "name": "End"}]}
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "route.geojson").write_text(json.dumps(route))
+            (folder / "validation.json").write_text(json.dumps(audit))
+            self.assertEqual(preview.places(folder, row), [[row["x"][-1], "End"]])
+
     def test_landmarks(self):
         src = preview.HERE / "examples/galicia/expected"
         row = json.loads((src / "course.json").read_bytes())

@@ -84,7 +84,8 @@ def places(folder, row, landmarks=None):
             names[i] = mark["name"].strip()
     if not names:
         return []
-    src = course.project(course.read_positions(coords), coords[0][:2], 0)
+    positions = course.read_positions(coords, keep_repeats=True)
+    src = course.project(positions, coords[0][:2], 0)
     axis = list(zip(row["x"], row["y"], row["z"]))
 
     def distances(points):

@@ -97,8 +97,8 @@ def find_line(doc):
     )
 
 
-def read_positions(coords):
-    """Validated [(lon, lat, height or None)], with consecutive repeats removed."""
+def read_positions(coords, *, keep_repeats=False):
+    """Validate positions, keeping repeats only when source indices matter."""
     out = []
     for i, c in enumerate(coords):
         if not isinstance(c, list) or len(c) not in (2, 3):
@@ -119,6 +119,8 @@ def read_positions(coords):
                 f"segment ending at position {i} crosses the antimeridian"
             )
         if out and (lon, lat, h) == out[-1]:
+            if keep_repeats:
+                out.append(out[-1])
             continue
         if out and (lon, lat) == out[-1][:2]:
             raise CourseError(
@@ -129,7 +131,7 @@ def read_positions(coords):
     with_h = sum(p[2] is not None for p in out)
     if 0 < with_h < len(out):
         raise CourseError("either every position has a height or none does")
-    if len(out) < 2:
+    if len(out) < 2 or (keep_repeats and all(p == out[0] for p in out)):
         raise CourseError("LineString needs at least two distinct positions")
     return out
 
